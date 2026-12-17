@@ -105,7 +105,7 @@ export default function ExpenseForm() {
       label="Đã chi (thực tế)"
       value={form.actual}
       onChange={(actual) => patch({ actual })}
-      autoFocus={!editing && mode === 'spend'}
+      autoFocus={editing ? params.get('focus') === 'actual' : mode === 'spend'}
       hint={mode === 'plan' && !editing ? 'Để trống nếu chưa trả' : undefined}
     />
   );

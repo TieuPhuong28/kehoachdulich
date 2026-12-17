@@ -532,3 +532,17 @@ html { scrollbar-gutter: stable; }
 /* Bấm vào số tiền cũng mở form sửa */
 .eamount-link { display: grid; justify-items: end; color: inherit; text-decoration: none; }
 .eamount a.planned { text-decoration: none; }
+
+/* 💰 Dòng tiền dưới điểm: bấm để sửa */
+.stops li.stop .tagline.money {
+  display: flex; align-items: center; gap: 6px; text-decoration: none; background: none; border: 0;
+  font: inherit; font-size: 0.85rem; text-align: left; cursor: pointer; color: #1d4ed8;
+}
+.stops li.stop .tagline.money .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tagline.money .edit-hint { flex: none; font-size: 0.78rem; font-weight: 600; }
+.stop-expenses { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.stop-expenses a {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #bfdbfe; background: #eff6ff;
+  border-radius: 10px; color: #1e3a8a; text-decoration: none; font-size: 0.9rem;
+}
+.stop-expenses .over { color: #dc2626; }

@@ -430,7 +430,7 @@ function StopRow({
       </a>
       {!selected && stop.caution && <div className="tagline warn">⚠ {stop.caution}</div>}
       {!selected && !!stop.foods?.length && <div className="tagline food">🍜 Nên ăn: {stop.foods.join(', ')}</div>}
-      {expenses.length > 0 && <MoneyLine expenses={expenses} />}
+      {!selected && expenses.length > 0 && <MoneyLine expenses={expenses} started={started} onOpen={onSelect} />}
 
       {selected && (
         <div className="stop-tools">
@@ -485,8 +485,9 @@ function StopRow({
               {started ? 'Tới nơi thì bấm "Đã tới" để mở thành tựu.' : 'Khi đi, tới nơi bấm "Đã tới" để mở thành tựu.'}
             </p>
           )}
+          <StopExpenses expenses={expenses} started={started} />
           <Link className="btn small" to={`/trip/${stop.tripId}/expense/new?mode=${stop.visitedAt ? 'spend' : 'plan'}&day=${stop.day}&stop=${stop.id}`}>
-            💰 + Chi phí ở đây
+            {expenses.length ? '💰 + Thêm khoản khác ở đây' : '💰 + Chi phí ở đây'}
           </Link>
           <div className="row wrap">
             <button className="btn small" disabled={index === 0} onClick={() => moveStop(stop.id, -1)}>
@@ -594,17 +595,69 @@ function FoodPicker({ stop, wishFoods }: { stop: Stop; wishFoods: string[] }) {
   );
 }
 
-/** 💰 Tiền ở điểm này: đã chi / dự kiến */
-function MoneyLine({ expenses }: { expenses: Expense[] }) {
+/** Link sửa một khoản tiền. Đã vào chuyến thì mở sẵn ô "Đã chi" */
+function expenseEditUrl(e: Expense, started: boolean) {
+  if (e.bookingId) return `/trip/${e.tripId}/booking/${e.bookingId}`;
+  return `/trip/${e.tripId}/expense/${e.id}${started ? '?focus=actual' : ''}`;
+}
+
+/**
+ * 💰 Tiền ở điểm này: đã chi / dự kiến. Bấm để sửa:
+ * một khoản thì mở thẳng khoản đó, nhiều khoản thì mở chi tiết điểm để chọn khoản.
+ */
+function MoneyLine({ expenses, started, onOpen }: { expenses: Expense[]; started: boolean; onOpen: () => void }) {
   const actual = expenses.reduce((s, e) => s + (e.actual ?? 0), 0);
   const planned = expenses.reduce((s, e) => s + (e.planned ?? 0), 0);
   const paid = expenses.some((e) => e.actual !== undefined);
+  const content = (
+    <>
+      <span className="grow">
+        💰 {paid ? `Đã chi ${shortVND(actual)}` : `Dự kiến ${shortVND(planned)}`}
+        {paid && planned > 0 && <span className="muted"> · KH {shortVND(planned)}</span>}
+        {' · '}
+        {expenses.map((e) => e.title).join(', ')}
+      </span>
+      <span className="edit-hint">Sửa ›</span>
+    </>
+  );
+  if (expenses.length === 1) {
+    return (
+      <Link className="tagline money" to={expenseEditUrl(expenses[0], started)} aria-label={`Sửa ${expenses[0].title}`}>
+        {content}
+      </Link>
+    );
+  }
   return (
-    <div className="tagline money">
-      💰 {paid ? `Đã chi ${shortVND(actual)}` : `Dự kiến ${shortVND(planned)}`}
-      {paid && planned > 0 && <span className="muted"> · KH {shortVND(planned)}</span>}
-      {' · '}
-      {expenses.map((e) => e.title).join(', ')}
+    <button type="button" className="tagline money" onClick={onOpen} aria-label="Xem các khoản tiền ở điểm này">
+      {content}
+    </button>
+  );
+}
+
+/** Các khoản tiền đã có ở điểm này, trong phần chi tiết: bấm để sửa từng khoản */
+function StopExpenses({ expenses, started }: { expenses: Expense[]; started: boolean }) {
+  if (!expenses.length) return null;
+  return (
+    <div className="field-group">
+      <span className="label">💰 Chi phí ở đây · bấm để sửa{started ? ', nhập số tiền thật' : ''}</span>
+      <ul className="stop-expenses">
+        {expenses.map((e) => (
+          <li key={e.id}>
+            <Link to={expenseEditUrl(e, started)}>
+              <span className="grow">{e.title}</span>
+              {e.actual !== undefined ? (
+                <span>
+                  <b className={e.planned !== undefined && e.actual > e.planned ? 'over' : ''}>{shortVND(e.actual)}</b>
+                  {e.planned !== undefined && <span className="muted"> / KH {shortVND(e.planned)}</span>}
+                </span>
+              ) : (
+                <span className="muted">Dự kiến {shortVND(e.planned ?? 0)}</span>
+              )}
+              <span>›</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
