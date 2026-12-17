@@ -516,3 +516,15 @@ html { scrollbar-gutter: stable; }
 }
 .status-line .btn.tiny { min-height: 30px; padding: 3px 10px; font-size: 0.82rem; }
 @media (pointer: coarse) { .status-line .btn.tiny { min-height: 36px; } }
+
+/* ---------- Tiền và tóm tắt theo ngày ---------- */
+.days button .day-money { font-size: 0.75rem; color: #1d4ed8; font-weight: 600; white-space: nowrap; }
+.days button.on .day-money { color: #fff; }
+.day-summary { margin: 8px 0; font-size: 0.85rem; color: var(--muted); }
+.day-total {
+  display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 12px;
+  background: #eff6ff; color: #1e3a8a; border-radius: var(--radius); text-decoration: none; font-size: 0.9rem;
+}
+.day-total .over { color: #dc2626; }
+.day-total.empty-total { background: var(--card); color: var(--muted); border: 1px dashed var(--line); }
+.day-total.empty-total .small { color: var(--primary); font-weight: 600; }

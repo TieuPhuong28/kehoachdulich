@@ -15,6 +15,7 @@ import {
   deleteStop,
   formatDate,
   formatMinutes,
+  moneyTotals,
   moveStop,
   moveStopToDay,
   setDayNote,
@@ -197,6 +198,7 @@ function PlanTab({
             <strong>Ngày {i + 1}</strong>
             <span>{dayLabel(trip.startDate, i)}</span>
             <DayChip weather={weather.days[i]} />
+            <DayMoneyChip expenses={expenses.filter((e) => e.day === i)} started={started} />
           </button>
         ))}
       </nav>
@@ -225,6 +227,7 @@ function PlanTab({
         />
       ) : (
         <div className="plan-list">
+          <DaySummary stops={dayStops} legs={legs} eventTimes={dayEvents.map((ev) => ev.time)} />
           <WeatherCard weather={weather.days[today]} loading={weather.loading} noPlace={weather.noPlace} />
           <DayNote key={`${trip.id}-${today}`} tripId={trip.id} day={today} text={trip.dayNotes?.[today]} />
           {dayEvents.length > 0 && (
@@ -265,6 +268,7 @@ function PlanTab({
               ))}
             </ol>
           )}
+          <DayMoneyTotal tripId={trip.id} day={today} started={started} expenses={expenses.filter((e) => e.day === today)} />
           <div className="actions">
             <button className="btn primary grow" onClick={() => setAdding('search')}>
               + Thêm điểm
@@ -602,6 +606,77 @@ function MoneyLine({ expenses }: { expenses: Expense[] }) {
       {' · '}
       {expenses.map((e) => e.title).join(', ')}
     </div>
+  );
+}
+
+/**
+ * 💰 Tiền của một ngày trên nút chọn ngày.
+ * Trước chuyến đi: dự kiến (≈). Khi đã đi: đã chi, chưa chi gì thì vẫn hiện dự kiến.
+ */
+function DayMoneyChip({ expenses, started }: { expenses: Expense[]; started: boolean }) {
+  const { planned, actual } = moneyTotals(expenses);
+  if (!planned && !actual) return null;
+  const showActual = started ? actual > 0 : !planned;
+  return (
+    <span className="day-money" title={showActual ? 'Đã chi' : 'Dự kiến'}>
+      {showActual ? `💰 ${shortVND(actual)}` : `≈ ${shortVND(planned)}`}
+    </span>
+  );
+}
+
+/** Tóm tắt ngày: số điểm, từ mấy giờ tới mấy giờ, tổng thời gian đi đường */
+function DaySummary({ stops, legs, eventTimes }: { stops: Stop[]; legs?: Leg[]; eventTimes: (string | undefined)[] }) {
+  if (!stops.length) return null;
+  const starts = [...stops.map((s) => toMin(s.time)), ...eventTimes.map(toMin)].filter((m): m is number => m !== undefined);
+  const ends = stops
+    .map((s) => {
+      const t = toMin(s.time);
+      return t === undefined ? undefined : t + (s.stayMinutes ?? 0);
+    })
+    .filter((m): m is number => m !== undefined);
+  const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const from = starts.length ? Math.min(...starts) : undefined;
+  const to = ends.length ? Math.max(...ends) : undefined;
+  const drive = legs?.length ? legs.reduce((s, l) => s + l.minutes, 0) : 0;
+  const parts = [
+    `${stops.length} điểm`,
+    from !== undefined && to !== undefined && to > from && `${hhmm(from)} – ${hhmm(to)}`,
+    drive > 0 && `🚗 ${formatMinutes(drive)} đi đường${legs!.some((l) => l.estimated) ? ' (ước tính)' : ''}`,
+  ].filter(Boolean);
+  return <p className="day-summary">{parts.join(' · ')}</p>;
+}
+
+/** 💰 Tổng tiền cuối ngày, bấm để sang tab Chi phí */
+function DayMoneyTotal({ tripId, day, started, expenses }: { tripId: string; day: number; started: boolean; expenses: Expense[] }) {
+  const { planned, actual } = moneyTotals(expenses);
+  if (!planned && !actual) {
+    return (
+      <Link className="day-total empty-total" to={`/trip/${tripId}/expense/new?mode=${started ? 'spend' : 'plan'}&day=${day}`}>
+        <span>💰</span>
+        <span className="grow">Ngày {day + 1} chưa có chi phí</span>
+        <span className="small">+ Thêm</span>
+      </Link>
+    );
+  }
+  const over = planned > 0 && actual > planned;
+  return (
+    <Link className="day-total" to={`/trip/${tripId}?tab=money`}>
+      <span>💰</span>
+      <span className="grow">
+        <b>Tổng ngày {day + 1}:</b>{' '}
+        {actual ? (
+          <>
+            đã chi <b className={over ? 'over' : ''}>{shortVND(actual)}</b>
+            {planned > 0 && <span className="muted"> / dự kiến {shortVND(planned)}</span>}
+          </>
+        ) : (
+          <>
+            dự kiến <b>{shortVND(planned)}</b>
+          </>
+        )}
+      </span>
+      <span>›</span>
+    </Link>
   );
 }
 
