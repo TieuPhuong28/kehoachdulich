@@ -1,0 +1,172 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import L from 'leaflet';
+import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
+import type { Stop } from '../data/db';
+
+// Mỗi ngày một màu
+export const DAY_COLORS = ['#0f766e', '#c2410c', '#7c3aed', '#0369a1', '#be123c', '#4d7c0f', '#a16207'];
+export const dayColor = (day: number) => DAY_COLORS[day % DAY_COLORS.length];
+
+const VIETNAM_CENTER: [number, number] = [16.0, 106.0];
+
+function numberIcon(n: number, color: string, active: boolean) {
+  return L.divIcon({
+    className: '',
+    html: `<div class="pin${active ? ' active' : ''}" style="background:${color}">${n}</div>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+  });
+}
+
+const baseIcon = L.divIcon({ className: '', html: '<div class="pin base">🏠</div>', iconSize: [30, 30], iconAnchor: [15, 15] });
+const pickIcon = L.divIcon({ className: '', html: '<div class="pin pick">+</div>', iconSize: [28, 28], iconAnchor: [14, 14] });
+
+interface Props {
+  stops: Stop[];
+  selectedId?: string;
+  onSelect?: (id: string) => void;
+  /** Khi có, chạm lên bản đồ sẽ gọi hàm này (chế độ chọn điểm). */
+  onPick?: (lat: number, lng: number) => void;
+  picked?: { lat: number; lng: number };
+  /** 🏠 Điểm đến chính */
+  base?: { lat: number; lng: number; name: string };
+}
+
+// Điện thoại (bản đồ nằm trên danh sách): bản đồ thu gọn, không kéo được để cuộn trang cho dễ
+const NARROW = '(max-width: 899px)';
+function useNarrow() {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia(NARROW);
+      m.addEventListener('change', cb);
+      return () => m.removeEventListener('change', cb);
+    },
+    () => window.matchMedia(NARROW).matches,
+  );
+}
+
+export default function MapView({ stops, selectedId, onSelect, onPick, picked, base }: Props) {
+  const narrow = useNarrow();
+  const [expanded, setExpanded] = useState(false);
+  const picking = !!onPick;
+  const active = !narrow || expanded || picking;
+  const cls = ['map', picking && 'picking', narrow && (expanded || picking ? 'expanded' : 'compact')].filter(Boolean).join(' ');
+
+  return (
+    <MapContainer center={VIETNAM_CENTER} zoom={5} className={cls} zoomControl={false}>
+      <TileLayer
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        maxZoom={19}
+      />
+      <Polyline positions={stops.map((s) => [s.lat, s.lng] as [number, number])} pathOptions={{ color: dayColor(stops[0]?.day ?? 0), weight: 3, dashArray: '6 6' }} />
+      {stops.map((s, i) => (
+        <Marker
+          key={s.id}
+          position={[s.lat, s.lng]}
+          icon={numberIcon(i + 1, dayColor(s.day), s.id === selectedId)}
+          eventHandlers={{ click: () => onSelect?.(s.id) }}
+        >
+          <Tooltip direction="top" offset={[0, -12]}>
+            {s.name}
+          </Tooltip>
+        </Marker>
+      ))}
+      {base && (
+        <Marker position={[base.lat, base.lng]} icon={baseIcon} zIndexOffset={-100}>
+          <Tooltip direction="top" offset={[0, -14]}>
+            {base.name}
+          </Tooltip>
+        </Marker>
+      )}
+      {picked && <Marker position={[picked.lat, picked.lng]} icon={pickIcon} />}
+      <FitBounds stops={stops} base={base} />
+      <FlyTo stops={stops} selectedId={selectedId} picked={picked} />
+      {onPick && <ClickHandler onPick={onPick} />}
+      <Interaction active={active} />
+      <ClassSync className={cls} />
+      <AutoResize />
+      {narrow && !picking && (
+        <MapButton onClick={() => setExpanded((v) => !v)}>{expanded ? '⤡ Thu nhỏ' : '⤢ Mở rộng'}</MapButton>
+      )}
+    </MapContainer>
+  );
+}
+
+/** Thu phóng vừa các điểm khi danh sách điểm (ngày) thay đổi. */
+function FitBounds({ stops, base }: { stops: Stop[]; base?: { lat: number; lng: number } }) {
+  const map = useMap();
+  const key = stops.map((s) => s.id).join() + (base ? `|${base.lat},${base.lng}` : '');
+  useEffect(() => {
+    if (stops.length === 0) {
+      // Ngày chưa có điểm: xem quanh điểm đến chính
+      if (base) map.setView([base.lat, base.lng], 13);
+      return;
+    }
+    if (stops.length === 1) map.setView([stops[0].lat, stops[0].lng], 15);
+    else map.fitBounds(L.latLngBounds(stops.map((s) => [s.lat, s.lng])), { padding: [32, 32], maxZoom: 16 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, map]);
+  return null;
+}
+
+function FlyTo({ stops, selectedId, picked }: { stops: Stop[]; selectedId?: string; picked?: { lat: number; lng: number } }) {
+  const map = useMap();
+  useEffect(() => {
+    const s = stops.find((x) => x.id === selectedId);
+    if (s) map.panTo([s.lat, s.lng]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, map]);
+  useEffect(() => {
+    if (picked) map.setView([picked.lat, picked.lng], Math.max(map.getZoom(), 15));
+  }, [picked, map]);
+  return null;
+}
+
+function ClickHandler({ onPick }: { onPick: (lat: number, lng: number) => void }) {
+  useMapEvents({ click: (e) => onPick(e.latlng.lat, e.latlng.lng) });
+  return null;
+}
+
+/** Bật/tắt kéo, thu phóng bản đồ */
+function Interaction({ active }: { active: boolean }) {
+  const map = useMap();
+  useEffect(() => {
+    const handlers = [map.dragging, map.touchZoom, map.scrollWheelZoom, map.doubleClickZoom, map.boxZoom, map.keyboard];
+    handlers.forEach((h) => (active ? h.enable() : h.disable()));
+  }, [active, map]);
+  return null;
+}
+
+/** Vẽ lại bản đồ khi khung đổi kích thước (đổi bố cục, mở rộng, xoay máy) */
+function AutoResize() {
+  const map = useMap();
+  useEffect(() => {
+    const el = map.getContainer();
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [map]);
+  return null;
+}
+
+// Không dùng L.DomEvent.disableClickPropagation: nó chặn luôn onClick của React.
+// Nút chỉ hiện khi không ở chế độ chạm chọn điểm, nên bấm nút không thêm điểm nhầm.
+function MapButton({ onClick, children }: { onClick: () => void; children: string }) {
+  return (
+    <button type="button" className="map-btn" onClick={onClick} onMouseDown={(e) => e.stopPropagation()}>
+      {children}
+    </button>
+  );
+}
+
+/** MapContainer chỉ đọc className lúc tạo bản đồ: tự cập nhật class khi đổi chế độ */
+function ClassSync({ className }: { className: string }) {
+  const map = useMap();
+  useEffect(() => {
+    const el = map.getContainer();
+    const keep = [...el.classList].filter((c) => c.startsWith('leaflet-'));
+    el.className = [...keep, className].join(' ');
+  }, [className, map]);
+  return null;
+}

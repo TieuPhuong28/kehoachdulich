@@ -1,0 +1,310 @@
+import { Link } from "react-router-dom";
+import type { Booking, Expense, Stop, Trip } from "../data/db";
+import {
+  dayCount,
+  dayLabel,
+  moneyTotals,
+  payAsPlanned,
+  todayISO,
+  useBookings,
+  useExpenses,
+  type MoneyTotals,
+} from "../data/repo";
+import { CATEGORIES, categoryOf, formatVND, shortVND } from "../lib/money";
+
+/** Thẻ tổng: kế hoạch, đã chi, còn lại / vượt */
+export function MoneySummary({ totals }: { totals: MoneyTotals }) {
+  const { planned, actual } = totals;
+  const left = planned - actual;
+  const pct = planned
+    ? Math.min(100, (actual / planned) * 100)
+    : actual
+      ? 100
+      : 0;
+  const over = planned > 0 && actual > planned;
+  return (
+    <div className="money-card">
+      <div className="money-cols">
+        <div>
+          <span>Kế hoạch</span>
+          <b>{formatVND(planned)}</b>
+        </div>
+        <div>
+          <span>Đã chi</span>
+          <b>{formatVND(actual)}</b>
+        </div>
+        {planned > 0 && (
+          <div className={over ? "over" : "left"}>
+            <span>{over ? "Vượt" : "Còn lại"}</span>
+            <b>{formatVND(Math.abs(left))}</b>
+          </div>
+        )}
+      </div>
+      <div
+        className={`bar${over ? " over" : ""}`}
+        role="progressbar"
+        aria-valuenow={actual}
+        aria-valuemax={planned}
+      >
+        <i style={{ width: `${pct}%` }} />
+      </div>
+      {(totals.unpaidCount > 0 || totals.extraCount > 0) && (
+        <p className="small">
+          {[
+            totals.unpaidCount > 0 &&
+              `${totals.unpaidCount} khoản dự kiến chưa chi (${shortVND(totals.unpaid)})`,
+            totals.extraCount > 0 &&
+              `${totals.extraCount} khoản phát sinh (${shortVND(totals.extra)})`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Theo nhóm: thanh đã chi so với kế hoạch */
+export function CategoryBars({ totals }: { totals: MoneyTotals }) {
+  const rows = CATEGORIES.filter(
+    (c) => totals.byCategory[c.id].planned || totals.byCategory[c.id].actual,
+  );
+  if (!rows.length) return null;
+  const max = Math.max(
+    ...rows.map((c) =>
+      Math.max(totals.byCategory[c.id].planned, totals.byCategory[c.id].actual),
+    ),
+  );
+  return (
+    <div className="card cat-bars">
+      {rows.map((c) => {
+        const { planned, actual } = totals.byCategory[c.id];
+        return (
+          <div key={c.id} className="cat-row">
+            <span className="cat-name">
+              {c.icon} {c.label}
+            </span>
+            <span className="cat-num">
+              <b className={planned && actual > planned ? "over" : ""}>
+                {shortVND(actual)}
+              </b>
+              {planned > 0 && (
+                <span className="muted"> / {shortVND(planned)}</span>
+              )}
+            </span>
+            <span className="cat-track">
+              {planned > 0 && (
+                <i
+                  className="plan"
+                  style={{ width: `${(planned / max) * 100}%` }}
+                />
+              )}
+              <i
+                className="act"
+                style={{
+                  width: `${(actual / max) * 100}%`,
+                  background: c.color,
+                }}
+              />
+            </span>
+          </div>
+        );
+      })}
+      <p className="muted small legend-money">
+        <i className="act-dot" /> đã chi <i className="plan-dot" /> kế hoạch
+      </p>
+    </div>
+  );
+}
+
+export default function MoneyTab({
+  trip,
+  stops,
+}: {
+  trip: Trip;
+  stops: Stop[];
+}) {
+  const expenses = useExpenses(trip.id);
+  const bookings = useBookings(trip.id);
+  if (expenses === undefined || bookings === undefined) return null;
+
+  const days = dayCount(trip.startDate, trip.endDate);
+  const t = todayISO();
+  const during = t >= trip.startDate && t <= trip.endDate;
+  const totals = moneyTotals(expenses);
+  const groups: { key: string; title: string; list: Expense[] }[] = [
+    {
+      key: "all",
+      title: "Chung cả chuyến",
+      list: expenses.filter((e) => e.day === undefined),
+    },
+    ...Array.from({ length: days }, (_, d) => ({
+      key: String(d),
+      title: `Ngày ${d + 1} · ${dayLabel(trip.startDate, d)}`,
+      list: expenses.filter((e) => e.day === d),
+    })),
+  ].filter((g) => g.list.length);
+  const todayDay = during ? dayCount(trip.startDate, t) - 1 : undefined;
+  const base = `/trip/${trip.id}/expense/new`;
+  const spendUrl = `${base}?mode=spend${todayDay !== undefined ? `&day=${todayDay}` : ""}`;
+
+  return (
+    <div className="tab-body">
+      {expenses.length === 0 ? (
+        <div className="empty">
+          <p>Chưa có khoản tiền nào.</p>
+          <p className="muted">
+            {during
+              ? 'Bấm "Vừa chi" mỗi khi trả tiền, app tự so với kế hoạch.'
+              : 'Trước chuyến đi: ghi các khoản dự kiến (xe, chỗ ở, ăn uống…). Khi đi, bấm "Đã chi" để ghi tiền thật, app tự so với kế hoạch.'}
+          </p>
+        </div>
+      ) : (
+        <>
+          <MoneySummary totals={totals} />
+          <CategoryBars totals={totals} />
+          {groups.map((g) => (
+            <section key={g.key}>
+              <h2 className="sec">
+                <span>{g.title}</span>
+                <GroupTotal list={g.list} />
+              </h2>
+              <ul className="card expenses">
+                {g.list.map((e) => (
+                  <ExpenseRow
+                    key={e.id}
+                    trip={trip}
+                    expense={e}
+                    all={expenses}
+                    stops={stops}
+                    bookings={bookings}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </>
+      )}
+
+      <div className="actions">
+        {during ? (
+          <>
+            <Link to={spendUrl} className="btn primary grow">
+              + Vừa chi
+            </Link>
+            <Link to={`${base}?mode=plan`} className="btn">
+              + Dự kiến
+            </Link>
+          </>
+        ) : (
+          <>
+            <Link to={`${base}?mode=plan`} className="btn primary grow">
+              + Khoản dự kiến
+            </Link>
+            <Link to={spendUrl} className="btn">
+              + Đã chi
+            </Link>
+          </>
+        )}
+      </div>
+      <p className="muted small">
+        Tiền vé, phòng của mục Đặt chỗ thì nhập ngay trong đặt chỗ đó, sẽ tự
+        hiện ở đây.
+      </p>
+    </div>
+  );
+}
+
+function ExpenseRow({
+  trip,
+  expense: e,
+  all,
+  stops,
+  bookings,
+}: {
+  trip: Trip;
+  expense: Expense;
+  all: Expense[];
+  stops: Stop[];
+  bookings: Booking[];
+}) {
+  const c = categoryOf(e.category);
+  const stop = stops.find((s) => s.id === e.stopId);
+  const booking = bookings.find((b) => b.id === e.bookingId);
+  const href = booking
+    ? `/trip/${trip.id}/booking/${booking.id}`
+    : `/trip/${trip.id}/expense/${e.id}`;
+  const over =
+    e.planned !== undefined && e.actual !== undefined && e.actual > e.planned;
+  const under =
+    e.planned !== undefined && e.actual !== undefined && e.actual < e.planned;
+  // Khoản dự kiến kiểu "ngân sách nhóm" (vd. Ăn uống 3 ngày) mà đã có các khoản lẻ cùng nhóm:
+  // hiện số đã tiêu trong nhóm, không hiện nút "Đã trả" để khỏi tính hai lần
+  const spentInGroup =
+    e.actual === undefined && e.planned !== undefined
+      ? all
+          .filter((x) => x.category === e.category && x.planned === undefined)
+          .reduce((s, x) => s + (x.actual ?? 0), 0)
+      : 0;
+  const sub = [
+    booking && "🎫 Đặt chỗ",
+    stop && `📍 ${stop.name}`,
+    spentInGroup > 0 &&
+      `đã tiêu ${shortVND(spentInGroup)} trong nhóm ${c.label.toLowerCase()}`,
+    e.notes,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <li>
+      <span
+        className="eicon"
+        style={{ background: `${c.color}1a` }}
+        aria-label={c.label}
+      >
+        {c.icon}
+      </span>
+      <Link to={href} className="etext">
+        <b>{e.title}</b>
+        {sub && <span className="meta">{sub}</span>}
+      </Link>
+      <span className="eamount">
+        {e.actual !== undefined ? (
+          <>
+            <b className={over ? "over" : under ? "under" : ""}>
+              {shortVND(e.actual)}
+            </b>
+            <span className="muted">
+              {e.planned !== undefined
+                ? `KH ${shortVND(e.planned)}`
+                : "phát sinh"}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="planned">{shortVND(e.planned ?? 0)}</span>
+            {spentInGroup === 0 && (
+              <button
+                className="pay"
+                onClick={() => payAsPlanned(e.id)}
+                aria-label={`Đã trả ${e.title} đúng ${formatVND(e.planned ?? 0)}`}
+              >
+                ✓ Đã trả
+              </button>
+            )}
+          </>
+        )}
+      </span>
+    </li>
+  );
+}
+
+function GroupTotal({ list }: { list: Expense[] }) {
+  const t = moneyTotals(list);
+  return (
+    <span className="small">
+      {t.actual ? `đã chi ${shortVND(t.actual)}` : `KH ${shortVND(t.planned)}`}
+    </span>
+  );
+}

@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Du lịch của mình · Bản phác giao diện</title>
+<meta name="claude:search" content="Bản phác giao diện tĩnh của một ứng dụng web lập kế hoạch du lịch trên iPhone và iPad. Gồm 11 màn hình trong khung điện thoại và máy tính bảng: danh sách chuyến đi, lịch trình theo ngày kèm bản đồ, thêm địa điểm, đặt chỗ, đồ cần mang, gửi chuyến đi. Wireframe, mockup ứng dụng du lịch.">
+
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1f2933; --muted: #6b7280; --line: #e5e7eb;
+    --primary: #0f766e; --primary-soft: #ccfbf1; --danger: #b91c1c; --warn: #fef3c7;
+    --d1: #0f766e; --d2: #c2410c; --d3: #7c3aed;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9ecef; }
+  .intro { max-width: 1100px; margin: 0 auto; padding: 32px 24px 8px; }
+  .intro h1 { margin: 0 0 6px; font-size: 1.6rem; }
+  .intro p { margin: 0; color: var(--muted); max-width: 70ch; line-height: 1.5; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .legend span { font-size: .8rem; padding: 4px 10px; border-radius: 99px; background: #fff; }
+  .legend .new { background: var(--warn); }
+
+  .gallery { display: flex; flex-wrap: wrap; gap: 36px 28px; justify-content: center; padding: 28px 16px 60px; }
+  figure { margin: 0; display: grid; gap: 10px; justify-items: center; }
+  figcaption { max-width: 340px; text-align: center; font-size: .85rem; color: #374151; line-height: 1.4; }
+  figcaption b { display: block; font-size: .95rem; color: var(--text); }
+  figcaption .tag { display: inline-block; margin-top: 4px; font-size: .72rem; padding: 2px 8px; border-radius: 99px; background: var(--warn); }
+
+  /* Khung iPhone */
+  .phone {
+    width: 340px; height: 700px; border-radius: 44px; background: #111; padding: 12px;
+    box-shadow: 0 20px 40px rgb(0 0 0 / 18%);
+  }
+  .screen { position: relative; height: 100%; border-radius: 34px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+  .status { height: 40px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 26px; font-size: .8rem; font-weight: 600; }
+  .body { flex: 1; overflow: hidden; padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+
+  /* Khung iPad */
+  .body > *, .col-map > *, .col-list > * { flex-shrink: 0; }
+  .ipad { width: 820px; max-width: calc(100vw - 32px); aspect-ratio: 4 / 3; border-radius: 30px; background: #111; padding: 16px; box-shadow: 0 20px 40px rgb(0 0 0 / 18%); }
+  .ipad .screen { border-radius: 16px; }
+  .ipad .body { flex-direction: row; gap: 14px; padding: 0 16px 16px; }
+  .ipad .col-map { flex: 1.3; display: flex; flex-direction: column; gap: 10px; }
+  .ipad .col-list { flex: 1; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+
+  /* Thành phần */
+  .top { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+  .top h2 { margin: 0; font-size: 1.15rem; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top .sub { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
+  .back { color: var(--primary); font-size: .9rem; white-space: nowrap; }
+  .big-title { font-size: 1.6rem; font-weight: 700; margin: 4px 0 2px; }
+  .muted { color: var(--muted); }
+  .small { font-size: .78rem; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font-size: .88rem; white-space: nowrap; }
+  .btn.s { height: 30px; padding: 0 10px; font-size: .78rem; }
+  .btn.p { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--primary); }
+  .btn.danger { color: var(--danger); }
+  .btn.full { width: 100%; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > .grow { flex: 1; }
+
+  .card { background: var(--card); border-radius: 14px; padding: 12px; box-shadow: 0 1px 2px rgb(0 0 0 / 5%); }
+  .notice { background: var(--warn); border-radius: 12px; padding: 10px 12px; font-size: .8rem; line-height: 1.4; display: flex; gap: 8px; align-items: center; }
+  .notice.info { background: #e0f2fe; }
+
+  /* Danh sách chuyến đi */
+  .trip { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; }
+  .cover { width: 64px; height: 64px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-size: 1.5rem; }
+  .trip strong { display: block; }
+  .chip { display: inline-block; font-size: .7rem; padding: 2px 8px; border-radius: 99px; background: var(--primary-soft); color: var(--primary); font-weight: 600; margin-top: 4px; }
+  .chip.gray { background: #f3f4f6; color: var(--muted); }
+  .section-label { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 6px 2px 0; }
+
+  /* Thanh tab trong chuyến đi */
+  .seg { display: flex; background: #e5e7eb; border-radius: 10px; padding: 3px; }
+  .seg span { flex: 1; text-align: center; padding: 7px 0; border-radius: 8px; font-size: .8rem; color: #374151; }
+  .seg span.on { background: #fff; font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / 10%); color: var(--text); }
+
+  .days { display: flex; gap: 6px; overflow: hidden; }
+  .day { flex: none; padding: 5px 12px; border-radius: 10px; background: #fff; border: 1px solid var(--line); font-size: .78rem; line-height: 1.25; }
+  .day b { display: block; font-size: .82rem; }
+  .day.on { color: #fff; border-color: transparent; }
+
+  /* Bản đồ giả lập */
+  .map { position: relative; border-radius: 14px; overflow: hidden; background: #eef1e8; flex: none; }
+  .map svg { display: block; width: 100%; height: 100%; }
+  .pin { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 12px; display: grid; place-items: center; border: 2px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 35%); }
+  .pin.big { transform: scale(1.25); }
+  .pin.add { background: #111827; font-size: 17px; }
+  .map .attr { position: absolute; right: 6px; bottom: 4px; font-size: 9px; color: #555; background: #ffffffcc; padding: 1px 4px; border-radius: 4px; }
+  .map .picking { position: absolute; inset: 0; border: 3px solid var(--primary); border-radius: 14px; pointer-events: none; }
+  .map .hint { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: #111827e6; color: #fff; font-size: .72rem; padding: 5px 10px; border-radius: 99px; white-space: nowrap; }
+
+  /* Điểm dừng */
+  .stop { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; background: #fff; border-radius: 12px; padding: 9px 10px; }
+  .num { width: 26px; height: 26px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+  .stop strong { display: block; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stop .time { font-size: .75rem; color: var(--muted); }
+  .stop.sel { outline: 2px solid var(--primary); }
+  .leg { display: flex; align-items: center; gap: 6px; font-size: .72rem; color: var(--muted); padding: 0 0 0 22px; }
+  .leg::before { content: ""; width: 2px; height: 16px; background: repeating-linear-gradient(var(--line) 0 3px, transparent 3px 6px); margin-right: 6px; }
+  .leg .warn { color: #b45309; }
+
+  .tools { background: #fff; border-radius: 12px; padding: 10px; display: grid; gap: 8px; outline: 2px solid var(--primary); margin-top: -8px; border-top-left-radius: 0; border-top-right-radius: 0; }
+  .field { display: grid; gap: 4px; font-size: .75rem; color: var(--muted); }
+  .input { height: 38px; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 0 12px; display: flex; align-items: center; font-size: .88rem; color: var(--text); }
+  .input.ph { color: #9ca3af; }
+  .input.focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  .input.area { height: 54px; align-items: flex-start; padding-top: 8px; }
+
+  /* Bảng nổi (bottom sheet) */
+  .sheet { background: #fff; border-radius: 18px 18px 0 0; margin: auto -14px -14px; padding: 8px 14px 18px; display: grid; gap: 10px; box-shadow: 0 -6px 20px rgb(0 0 0 / 10%); }
+  .grabber { width: 36px; height: 5px; border-radius: 3px; background: #d1d5db; margin: 0 auto 2px; }
+  .result { padding: 9px 10px; border-radius: 10px; background: var(--bg); font-size: .85rem; }
+  .result span { display: block; font-size: .72rem; color: var(--muted); margin-top: 2px; }
+  .result.on { background: var(--primary-soft); }
+
+  /* Đặt chỗ */
+  .booking { display: grid; grid-template-columns: 40px 1fr; gap: 10px; }
+  .bicon { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 1.2rem; background: #f3f4f6; }
+  .code { font-family: ui-monospace, Menlo, monospace; font-weight: 700; letter-spacing: .06em; background: #f3f4f6; padding: 2px 6px; border-radius: 6px; font-size: .8rem; }
+  .ticket { margin-top: 6px; height: 54px; border-radius: 8px; background: repeating-linear-gradient(45deg, #e5e7eb 0 6px, #f3f4f6 6px 12px); display: grid; place-items: center; font-size: .7rem; color: var(--muted); }
+
+  /* Đồ cần mang */
+  .progress { height: 8px; background: #e5e7eb; border-radius: 99px; overflow: hidden; }
+  .progress i { display: block; height: 100%; background: var(--primary); }
+  .check { display: flex; align-items: center; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: .88rem; }
+  .check:last-child { border-bottom: 0; }
+  .box { width: 22px; height: 22px; border-radius: 6px; border: 2px solid #cbd5e1; flex: none; display: grid; place-items: center; color: #fff; font-size: 13px; }
+  .box.on { background: var(--primary); border-color: var(--primary); }
+  .check.done span { color: var(--muted); text-decoration: line-through; }
+  .group-title { font-size: .75rem; font-weight: 700; color: var(--muted); margin-top: 4px; }
+  .templates { display: flex; gap: 6px; flex-wrap: wrap; }
+  .templates span { font-size: .75rem; padding: 5px 10px; border-radius: 99px; border: 1px dashed #94a3b8; color: #334155; }
+
+  /* Bảng chia sẻ iOS giả lập */
+  .dim { position: absolute; inset: 0; background: rgb(0 0 0 / 35%); }
+  .ios-share { position: absolute; left: 8px; right: 8px; bottom: 8px; background: #f2f2f7; border-radius: 16px; padding: 14px; display: grid; gap: 12px; }
+  .ios-share .file { display: flex; gap: 10px; align-items: center; font-size: .8rem; }
+  .ios-share .file i { width: 36px; height: 44px; border-radius: 6px; background: #fff; display: grid; place-items: center; font-style: normal; font-size: .65rem; color: var(--muted); border: 1px solid var(--line); }
+  .apps { display: flex; justify-content: space-around; }
+  .apps div { display: grid; justify-items: center; gap: 4px; font-size: .68rem; }
+  .apps b { width: 50px; height: 50px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-size: 1.2rem; }
+
+  .fab-row { display: flex; gap: 8px; }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Du lịch của mình · Bản phác giao diện</h1>
+  <p>Đây là ảnh tĩnh để duyệt bố cục, chưa bấm được. Bản đồ chỉ là hình minh hoạ. Trong app thật, bản đồ là OpenStreetMap. Các màn hình gắn nhãn vàng là phần <b>chưa có code</b>, cần bạn duyệt trước khi làm.</p>
+  <div class="legend">
+    <span>Màu ngày: <b style="color:var(--d1)">Ngày 1</b> · <b style="color:var(--d2)">Ngày 2</b> · <b style="color:var(--d3)">Ngày 3</b></span>
+    <span class="new">Nhãn vàng = màn hình mới, chưa có code</span>
+  </div>
+</div>
+
+<div class="gallery">
+
+  <!-- 1. Danh sách chuyến đi -->
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+      <div class="body">
+        <div class="big-title">Chuyến đi</div>
+        <div class="notice">⚠️ <span class="grow">Lần sao lưu gần nhất: 02/12. Dữ liệu chỉ nằm trên máy này.</span><span class="btn s">Sao lưu</span></div>
+
+        <div class="section-label">Sắp tới</div>
+        <div class="card trip">
+          <div class="cover" style="background:linear-gradient(135deg,#0f766e,#34d399)">🌲</div>
+          <div><strong>Đà Lạt cuối năm</strong><span class="muted small">Đà Lạt · 27/12 – 29/12 · 3 ngày</span><br><span class="chip">Còn 10 ngày</span></div>
+        </div>
+
+        <div class="section-label">Đã đi</div>
+        <div class="card trip">
+          <div class="cover" style="background:linear-gradient(135deg,#0369a1,#38bdf8)">🌊</div>
+          <div><strong>Quy Nhơn hè 2026</strong><span class="muted small">Quy Nhơn · 12/07 – 15/07 · 4 ngày</span><br><span class="chip gray">14 điểm</span></div>
+        </div>
+        <div class="card trip">
+          <div class="cover" style="background:linear-gradient(135deg,#be123c,#fb7185)">🏮</div>
+          <div><strong>Hội An với bố mẹ</strong><span class="muted small">Hội An · 01/05 – 03/05 · 3 ngày</span><br><span class="chip gray">9 điểm</span></div>
+        </div>
+
+        <div style="margin-top:auto" class="fab-row">
+          <span class="btn p grow" style="flex:1">+ Chuyến đi mới</span>
+          <span class="btn">Nhập file</span>
+        </div>
+      </div>
+    </div></div>
+    <figcaption><b>1 · Danh sách chuyến đi</b>Chia thành "Sắp tới" và "Đã đi". Có nhắc sao lưu, và nút nhập file người thân gửi.</figcaption>
+  </figure>
+
+  <!-- 2. Lịch trình 1 ngày -->
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+      <div class="body">
+        <div class="top"><span class="back">‹</span><h2>Đà Lạt cuối năm<span class="sub">27/12 – 29/12/2026</span></h2><span class="btn s">⋯</span></div>
+        <div class="seg"><span class="on">Lịch trình</span><span>Đặt chỗ</span><span>Đồ mang</span></div>
+        <div class="days">
+          <div class="day on" style="background:var(--d1)"><b>Ngày 1</b>T7, 27/12</div>
+          <div class="day"><b>Ngày 2</b>CN, 28/12</div>
+          <div class="day"><b>Ngày 3</b>T2, 29/12</div>
+        </div>
+        <div class="map" style="height:132px">
+          <svg viewBox="0 0 300 200" preserveAspectRatio="none">
+            <rect width="300" height="200" fill="#eef1e8"/>
+            <path d="M150 85c30-20 75-10 80 15s-25 45-60 40-50-35-20-55z" fill="#aad3df"/>
+            <path d="M0 150 C80 130 120 170 300 120" stroke="#fff" stroke-width="9" fill="none"/>
+            <path d="M60 0 C70 80 40 120 90 200" stroke="#fff" stroke-width="7" fill="none"/>
+            <path d="M200 0 C190 50 250 60 260 200" stroke="#fde68a" stroke-width="6" fill="none"/>
+            <rect x="225" y="20" width="55" height="40" rx="6" fill="#c8e6b5"/>
+            <polyline points="70,60 160,70 205,140 255,40" fill="none" stroke="#0f766e" stroke-width="3" stroke-dasharray="6 6"/>
+          </svg>
+          <div class="pin" style="left:23%;top:30%;background:var(--d1)">1</div>
+          <div class="pin big" style="left:53%;top:35%;background:var(--d1)">2</div>
+          <div class="pin" style="left:68%;top:70%;background:var(--d1)">3</div>
+          <div class="pin" style="left:85%;top:20%;background:var(--d1)">4</div>
+          <div class="attr">© OpenStreetMap</div>
+        </div>
+        <div class="stop"><span class="num" style="background:var(--d1)">1</span><div><strong>Khách sạn Colline</strong><span class="time">08:00 · gửi hành lý</span></div><span class="btn s">Chỉ đường</span></div>
+        <div class="leg">🚗 6 phút · 2,1 km</div>
+        <div class="stop sel"><span class="num" style="background:var(--d1)">2</span><div><strong>Hồ Xuân Hương</strong><span class="time">08:30</span></div><span class="btn s">Chỉ đường</span></div>
+        <div class="leg">🚗 9 phút · 3,4 km</div>
+        <div class="stop"><span class="num" style="background:var(--d1)">3</span><div><strong>Chợ Đà Lạt</strong><span class="time">10:00</span></div><span class="btn s">Chỉ đường</span></div>
+        <div class="leg"><span class="warn">⚠ ước tính · 15 phút · 6 km</span></div>
+        <div style="margin-top:auto" class="fab-row"><span class="btn p" style="flex:1">+ Thêm điểm</span><span class="btn">Gửi</span></div>
+      </div>
+    </div></div>
+    <figcaption><b>2 · Lịch trình theo ngày</b>Ba tab: Lịch trình, Đặt chỗ, Đồ mang. Giữa hai điểm có thời gian di chuyển. Khi dịch vụ chỉ đường lỗi thì hiện chữ "ước tính".<br><span class="tag">Mới: 3 tab, thời gian di chuyển</span></figcaption>
+  </figure>
+
+  <!-- 3. Chi tiết 1 điểm -->
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+      <div class="body">
+        <div class="top"><span class="back">‹</span><h2>Đà Lạt cuối năm<span class="sub">Ngày 1 · T7, 27/12</span></h2></div>
+        <div class="map" style="height:150px">
+          <svg viewBox="0 0 300 150" preserveAspectRatio="none">
+            <rect width="300" height="150" fill="#eef1e8"/>
+            <path d="M90 50c40-25 110-15 120 15s-40 55-90 45-70-40-30-60z" fill="#aad3df"/>
+            <path d="M0 120 C80 100 160 140 300 100" stroke="#fff" stroke-width="9" fill="none"/>
+          </svg>
+          <div class="pin big" style="left:50%;top:48%;background:var(--d1)">2</div>
+          <div class="attr">© OpenStreetMap</div>
+        </div>
+        <div class="stop sel" style="border-bottom-left-radius:0;border-bottom-right-radius:0"><span class="num" style="background:var(--d1)">2</span><div><strong>Hồ Xuân Hương</strong><span class="time">Phường Xuân Hương, Đà Lạt</span></div><span class="btn s">Chỉ đường</span></div>
+        <div class="tools">
+          <div class="row">
+            <label class="field grow">Giờ đến<span class="input">08:30</span></label>
+            <label class="field grow">Ở lại<span class="input">1 giờ</span></label>
+          </div>
+          <label class="field">Ghi chú<span class="input area">Đi bộ quanh hồ, ăn sáng bánh căn gần đó</span></label>
+          <div class="row" style="flex-wrap:wrap">
+            <span class="btn s">↑ Lên</span><span class="btn s">↓ Xuống</span><span class="btn s">Chuyển ngày ▾</span>
+          </div>
+          <div class="row">
+            <span class="btn s grow">Xem trên Google Maps</span><span class="btn s danger">Xoá</span>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <figcaption><b>3 · Sửa một điểm</b>Chạm vào một điểm để mở rộng: giờ đến, thời gian ở lại, ghi chú, đổi thứ tự, chuyển ngày, xoá.<br><span class="tag">Mới: "Ở lại bao lâu"</span></figcaption>
+  </figure>
+
+  <!-- 4. Thêm điểm: tìm tên -->
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+      <div class="body">
+        <div class="top"><span class="back">‹</span><h2>Đà Lạt cuối năm</h2></div>
+        <div class="map" style="height:198px">
+          <svg viewBox="0 0 300 210" preserveAspectRatio="none">
+            <rect width="300" height="210" fill="#eef1e8"/>
+            <path d="M120 80c30-20 75-10 80 15s-25 45-60 40-50-35-20-55z" fill="#aad3df"/>
+            <path d="M0 160 C80 140 120 180 300 130" stroke="#fff" stroke-width="9" fill="none"/>
+            <path d="M230 0 C220 60 260 90 280 210" stroke="#fff" stroke-width="7" fill="none"/>
+          </svg>
+          <div class="pin" style="left:30%;top:30%;background:var(--d1)">1</div>
+          <div class="pin add" style="left:62%;top:55%">+</div>
+          <div class="attr">© OpenStreetMap</div>
+        </div>
+        <div class="sheet">
+          <div class="grabber"></div>
+          <div class="row"><b class="grow">Thêm điểm vào ngày 1</b><span class="btn s ghost">Đóng</span></div>
+          <div class="seg"><span class="on">Tìm tên</span><span>Link Google Maps</span><span>Chạm bản đồ</span></div>
+          <div class="row"><span class="input focus grow">Thung lũng Tình Yêu</span><span class="btn p">Tìm</span></div>
+          <div class="result on">Thung lũng Tình Yêu<span>Mai Anh Đào, Phường Lâm Viên, Đà Lạt, Lâm Đồng</span></div>
+          <div class="result">Khu du lịch Thung lũng Tình Yêu<span>Đường Mai Anh Đào, Đà Lạt</span></div>
+          <div class="result">Thung Lũng Tình Yêu (bãi xe)<span>Phường Lâm Viên, Đà Lạt</span></div>
+        </div>
+      </div>
+    </div></div>
+    <figcaption><b>4 · Thêm điểm: tìm theo tên</b>Bảng trượt lên từ dưới. Chọn một kết quả thì bản đồ hiện dấu "+" ở chỗ đó để bạn kiểm tra.</figcaption>
+  </figure>
+
+  <!-- 5. Thêm điểm: link Google Maps -->
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+      <div class="body">
+        <div class="top"><span class="back">‹</span><h2>Đà Lạt cuối năm</h2></div>
+        <div class="map" style="height:180px">
+          <svg viewBox="0 0 300 180" preserveAspectRatio="none">
+            <rect width="300" height="180" fill="#eef1e8"/>
+            <path d="M0 120 C80 100 160 140 300 90" stroke="#fff" stroke-width="9" fill="none"/>
+            <path d="M150 0 C140 60 170 100 160 180" stroke="#fff" stroke-width="7" fill="none"/>
+          </svg>
+          <div class="attr">© OpenStreetMap</div>
+        </div>
+        <div class="sheet">
+          <div class="grabber"></div>
+          <div class="row"><b class="grow">Thêm điểm vào ngày 1</b><span class="btn s ghost">Đóng</span></div>
+          <div class="seg"><span>Tìm tên</span><span class="on">Link Google Maps</span><span>Chạm bản đồ</span></div>
+          <div class="row"><span class="input grow small">https://maps.app.goo.gl/x7Kq…</span><span class="btn">Dán</span></div>
+          <div class="notice" style="display:block">
+            <b>Đây là link rút gọn.</b> App chưa đọc được vị trí từ link này. Làm như sau:
+            <ol style="margin:6px 0 0;padding-left:18px">
+              <li><u style="color:var(--primary)">Mở link</u> trong Safari (nếu nó mở ra app Google Maps, chọn "Mở trong trình duyệt")</li>
+              <li>Chạm thanh địa chỉ → Copy</li>
+              <li>Quay lại đây, bấm <b>Dán</b></li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <figcaption><b>5 · Thêm điểm: link Google Maps</b>Link đầy đủ thì app tự đọc tên và vị trí. Link rút gọn thì app hiện hướng dẫn 3 bước như trong hình.</figcaption>
+  </figure>
+
+  <!-- 6. Thêm điểm: chạm bản đồ + xác nhận -->
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+      <div class="body">
+        <div class="top"><span class="back">‹</span><h2>Đà Lạt cuối năm</h2></div>
+        <div class="map" style="height:230px">
+          <svg viewBox="0 0 300 230" preserveAspectRatio="none">
+            <rect width="300" height="230" fill="#eef1e8"/>
+            <path d="M40 60c30-20 75-10 80 15s-25 45-60 40-50-35-20-55z" fill="#aad3df"/>
+            <path d="M0 170 C80 150 120 190 300 140" stroke="#fff" stroke-width="9" fill="none"/>
+            <path d="M200 0 C190 60 230 100 250 230" stroke="#fde68a" stroke-width="6" fill="none"/>
+          </svg>
+          <div class="pin" style="left:22%;top:28%;background:var(--d1)">1</div>
+          <div class="pin add" style="left:66%;top:52%">+</div>
+          <div class="picking"></div>
+          <div class="hint">Chạm vào bản đồ để chọn điểm</div>
+          <div class="attr">© OpenStreetMap</div>
+        </div>
+        <div class="sheet">
+          <div class="grabber"></div>
+          <b>Xác nhận điểm mới</b>
+          <label class="field">Tên địa điểm<span class="input focus">Quán cà phê Túi Mơ To</span></label>
+          <span class="muted small">Hẻm 31 Sào Nam, Phường 11, Đà Lạt</span>
+          <label class="field">Giờ dự kiến (không bắt buộc)<span class="input ph">--:--</span></label>
+          <div class="row"><span class="btn grow">Chọn lại</span><span class="btn p grow">Thêm vào lịch trình</span></div>
+        </div>
+      </div>
+    </div></div>
+    <figcaption><b>6 · Chạm bản đồ, rồi xác nhận</b>Bản đồ có viền màu để bạn biết đang ở chế độ chọn điểm. App tự điền tên gần đúng, bạn sửa lại được trước khi thêm.</figcaption>
+  </figure>
+
+  <!-- 7. Đặt chỗ -->
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+      <div class="body">
+        <div class="top"><span class="back">‹</span><h2>Đà Lạt cuối năm<span class="sub">27/12 – 29/12/2026</span></h2><span class="btn s">⋯</span></div>
+        <div class="seg"><span>Lịch trình</span><span class="on">Đặt chỗ</span><span>Đồ mang</span></div>
+
+        <div class="card booking">
+          <div class="bicon">✈️</div>
+          <div><strong>VN 1543 · TP.HCM → Liên Khương</strong>
+            <div class="muted small">T7, 27/12 · 06:15</div>
+            <div class="small" style="margin-top:4px">Mã đặt chỗ <span class="code">K7Q2MX</span></div>
+            <div class="ticket">🖼 Ảnh vé · chạm để xem to</div>
+          </div>
+        </div>
+        <div class="card booking">
+          <div class="bicon">🏨</div>
+          <div><strong>Khách sạn Colline</strong>
+            <div class="muted small">27/12 → 29/12 · 2 đêm</div>
+            <div class="small" style="margin-top:4px">Mã <span class="code">BK-88231</span></div>
+            <div class="small muted" style="margin-top:2px">Đã cọc 50%. Nhận phòng sau 14:00.</div>
+          </div>
+        </div>
+        <div class="card booking">
+          <div class="bicon">🚌</div>
+          <div><strong>Xe đưa đón sân bay</strong>
+            <div class="muted small">T7, 27/12 · 07:30 · Phương Trang</div>
+          </div>
+        </div>
+        <div style="margin-top:auto"><span class="btn p full">+ Thêm đặt chỗ</span></div>
+      </div>
+    </div></div>
+    <figcaption><b>7 · Đặt chỗ</b>Vé máy bay, tàu, xe, khách sạn. Mỗi mục có mã đặt chỗ (chạm để copy), giờ, ghi chú và ảnh chụp vé. Sắp xếp theo giờ.<br><span class="tag">Mới, chưa có code</span></figcaption>
+  </figure>
+
+  <!-- 8. Thêm đặt chỗ -->
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+      <div class="body">
+        <div class="top"><span class="btn s ghost">Huỷ</span><h2 style="text-align:center">Thêm đặt chỗ</h2><span class="btn s ghost" style="font-weight:700">Lưu</span></div>
+        <div class="field">Loại
+          <div class="seg"><span class="on">✈️ Bay</span><span>🚆 Tàu</span><span>🚌 Xe</span><span>🏨 Ở</span><span>Khác</span></div>
+        </div>
+        <label class="field">Tiêu đề<span class="input focus">VN 1543 · TP.HCM → Liên Khương</span></label>
+        <div class="row">
+          <label class="field grow">Ngày<span class="input">27/12/2026</span></label>
+          <label class="field grow">Giờ<span class="input">06:15</span></label>
+        </div>
+        <label class="field">Mã đặt chỗ<span class="input" style="font-family:ui-monospace,monospace;letter-spacing:.06em">K7Q2MX</span></label>
+        <label class="field">Ghi chú<span class="input area ph">Hành lý ký gửi 23kg…</span></label>
+        <div class="field">Ảnh vé
+          <div class="row"><span class="btn grow">📷 Chụp ảnh</span><span class="btn grow">🖼 Chọn ảnh</span></div>
+        </div>
+        <span class="muted small">Ảnh được nén nhỏ trước khi lưu để tiết kiệm dung lượng.</span>
+      </div>
+    </div></div>
+    <figcaption><b>8 · Form thêm đặt chỗ</b>Kiểu form của iOS, với Huỷ và Lưu ở trên cùng. Chọn loại bằng một hàng nút.<br><span class="tag">Mới, chưa có code</span></figcaption>
+  </figure>
+
+  <!-- 9. Đồ cần mang -->
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+      <div class="body">
+        <div class="top"><span class="back">‹</span><h2>Đà Lạt cuối năm<span class="sub">27/12 – 29/12/2026</span></h2><span class="btn s">⋯</span></div>
+        <div class="seg"><span>Lịch trình</span><span>Đặt chỗ</span><span class="on">Đồ mang</span></div>
+        <div class="row"><span class="small grow"><b>7/12</b> món đã chuẩn bị</span></div>
+        <div class="progress"><i style="width:58%"></i></div>
+        <div class="row"><span class="input ph grow">Thêm món…</span><span class="btn p">Thêm</span></div>
+        <div class="card" style="padding:6px 12px">
+          <div class="group-title">GIẤY TỜ</div>
+          <div class="check done"><span class="box on">✓</span><span>CCCD</span></div>
+          <div class="check done"><span class="box on">✓</span><span>Vé máy bay (ảnh)</span></div>
+          <div class="group-title">QUẦN ÁO</div>
+          <div class="check done"><span class="box on">✓</span><span>Áo khoác dày</span></div>
+          <div class="check"><span class="box"></span><span>Khăn, găng tay</span></div>
+          <div class="check"><span class="box"></span><span>Giày đi bộ</span></div>
+          <div class="group-title">ĐỒ DÙNG</div>
+          <div class="check"><span class="box"></span><span>Sạc dự phòng</span></div>
+          <div class="check done"><span class="box on">✓</span><span>Thuốc say xe</span></div>
+        </div>
+        <div class="muted small">Thêm nhanh từ mẫu:</div>
+        <div class="templates"><span>+ Đi biển</span><span>+ Đi núi, trời lạnh</span><span>+ Có trẻ nhỏ</span><span>+ Công tác</span></div>
+      </div>
+    </div></div>
+    <figcaption><b>9 · Đồ cần mang</b>Có thanh tiến độ và các nhóm đồ. Có mẫu thêm nhanh theo kiểu chuyến đi. Món đã chuẩn bị bị gạch đi.<br><span class="tag">Mới, chưa có code</span></figcaption>
+  </figure>
+
+  <!-- 10. Gửi chuyến đi -->
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+      <div class="body">
+        <div class="top"><span class="back">‹</span><h2>Đà Lạt cuối năm</h2></div>
+        <div class="seg"><span class="on">Lịch trình</span><span>Đặt chỗ</span><span>Đồ mang</span></div>
+        <div class="stop"><span class="num" style="background:var(--d1)">1</span><div><strong>Khách sạn Colline</strong></div></div>
+        <div class="stop"><span class="num" style="background:var(--d1)">2</span><div><strong>Hồ Xuân Hương</strong></div></div>
+      </div>
+      <div class="dim"></div>
+      <div class="ios-share">
+        <div class="file"><i>JSON</i><div><b>da-lat-cuoi-nam-2026-12-17.json</b><br><span class="muted">Chuyến đi · 12 điểm · 3 đặt chỗ</span></div></div>
+        <div class="apps">
+          <div><b style="background:#0a84ff">⇪</b>AirDrop</div>
+          <div><b style="background:#0068ff">Z</b>Zalo</div>
+          <div><b style="background:#34c759">💬</b>Tin nhắn</div>
+          <div><b style="background:#8e8e93">📁</b>Lưu vào Tệp</div>
+        </div>
+      </div>
+    </div></div>
+    <figcaption><b>10 · Gửi chuyến đi cho người thân</b>Dùng bảng Chia sẻ có sẵn của iPhone. Người nhận mở app, bấm "Nhập file" là có cả chuyến đi.</figcaption>
+  </figure>
+
+  <!-- 11. iPad -->
+  <figure>
+    <div class="ipad"><div class="screen">
+      <div class="status"><span>9:41  T4 17 thg 12</span><span>🔋 100%</span></div>
+      <div class="body">
+        <div class="col-map">
+          <div class="top"><span class="back">‹ Chuyến đi</span><h2>Đà Lạt cuối năm<span class="sub">27/12 – 29/12/2026 · 3 ngày</span></h2></div>
+          <div class="days">
+            <div class="day"><b>Ngày 1</b>T7, 27/12</div>
+            <div class="day on" style="background:var(--d2)"><b>Ngày 2</b>CN, 28/12</div>
+            <div class="day"><b>Ngày 3</b>T2, 29/12</div>
+          </div>
+          <div class="map" style="flex:1">
+            <svg viewBox="0 0 400 300" preserveAspectRatio="none">
+              <rect width="400" height="300" fill="#eef1e8"/>
+              <path d="M160 110c40-25 100-12 106 20s-33 60-80 53-66-46-26-73z" fill="#aad3df"/>
+              <path d="M0 220 C110 190 160 250 400 170" stroke="#fff" stroke-width="10" fill="none"/>
+              <path d="M90 0 C100 110 60 170 120 300" stroke="#fff" stroke-width="8" fill="none"/>
+              <path d="M300 0 C285 80 340 110 360 300" stroke="#fde68a" stroke-width="7" fill="none"/>
+              <rect x="305" y="30" width="70" height="50" rx="8" fill="#c8e6b5"/>
+              <polyline points="100,70 210,90 270,200 340,55" fill="none" stroke="#c2410c" stroke-width="3" stroke-dasharray="6 6"/>
+            </svg>
+            <div class="pin" style="left:25%;top:23%;background:var(--d2)">1</div>
+            <div class="pin" style="left:52%;top:30%;background:var(--d2)">2</div>
+            <div class="pin" style="left:67%;top:67%;background:var(--d2)">3</div>
+            <div class="pin" style="left:85%;top:18%;background:var(--d2)">4</div>
+            <div class="attr">© OpenStreetMap</div>
+          </div>
+        </div>
+        <div class="col-list">
+          <div class="top"><span class="grow"></span><span class="btn s">Gửi</span><span class="btn s">Sửa</span></div>
+          <div class="seg"><span class="on">Lịch trình</span><span>Đặt chỗ</span><span>Đồ mang</span></div>
+          <div class="stop"><span class="num" style="background:var(--d2)">1</span><div><strong>Đồi chè Cầu Đất</strong><span class="time">06:00 · ngắm bình minh</span></div><span class="btn s">Chỉ đường</span></div>
+          <div class="leg">🚗 25 phút · 18 km</div>
+          <div class="stop"><span class="num" style="background:var(--d2)">2</span><div><strong>Chùa Linh Phước</strong><span class="time">09:00</span></div><span class="btn s">Chỉ đường</span></div>
+          <div class="leg">🚗 12 phút · 5 km</div>
+          <div class="stop"><span class="num" style="background:var(--d2)">3</span><div><strong>Lẩu gà lá é Tao Ngộ</strong><span class="time">12:00</span></div><span class="btn s">Chỉ đường</span></div>
+          <div class="leg">🚗 14 phút · 7 km</div>
+          <div class="stop"><span class="num" style="background:var(--d2)">4</span><div><strong>Thung lũng Tình Yêu</strong><span class="time">14:30</span></div><span class="btn s">Chỉ đường</span></div>
+          <div style="margin-top:auto"><span class="btn p full">+ Thêm điểm</span></div>
+        </div>
+      </div>
+    </div></div>
+    <figcaption><b>11 · Trên iPad</b>Bản đồ bên trái, lịch trình bên phải. Mỗi ngày một màu riêng, ở đây là ngày 2 màu cam.</figcaption>
+  </figure>
+
+</div>
+</body>
+</html>

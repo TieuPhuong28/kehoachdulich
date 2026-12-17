@@ -1,0 +1,336 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { dayColor } from '../components/MapView';
+import { addStop, dayCount, dayLabel, formatMinutes, setDayNote, useStops, useTrip, useWishes } from '../data/repo';
+import { AiError, hasAiKey } from '../lib/ai';
+import { searchPlaces, type SearchResult } from '../lib/geocode';
+import { INTERESTS, PACES, locate, planItinerary, type AiDay, type Located, type Pace } from '../lib/aiTravel';
+import { useTripWeather } from '../lib/weather';
+import { NotFound } from './TripForm';
+
+/** Kết quả AI kèm trạng thái tìm vị trí và lựa chọn của người dùng */
+interface Row {
+  key: string;
+  day: number;
+  stop: AiDay['stops'][number];
+  loc?: Located | null; // undefined = đang tìm, null = không tìm được
+  on: boolean;
+}
+
+export default function AiPlan() {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const trip = useTrip(id);
+  const stops = useStops(id);
+  const wishes = useWishes(id);
+  const navigate = useNavigate();
+  const days = trip ? dayCount(trip.startDate, trip.endDate) : 0;
+  const weather = useTripWeather(
+    trip && stops ? trip.startDate : undefined,
+    Array.from({ length: days }, (_, d) => (stops ?? []).filter((s) => s.day === d).map((s) => ({ lat: s.lat, lng: s.lng }))),
+    trip?.destination,
+    trip?.place,
+  );
+
+  const [chosen, setChosen] = useState<number[]>();
+  const [pace, setPace] = useState<Pace>('normal');
+  const [interests, setInterests] = useState<string[]>([]);
+  const [request, setRequest] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [plan, setPlan] = useState<AiDay[]>();
+  const [rows, setRows] = useState<Row[]>([]);
+  const [useNotes, setUseNotes] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  if (trip === undefined || stops === undefined || wishes === undefined) return null;
+  if (!trip) return <NotFound />;
+
+  // Mặc định: ngày được chọn từ lịch trình, không thì các ngày chưa có điểm, không thì cả chuyến
+  const empty = Array.from({ length: days }, (_, d) => d).filter((d) => !stops.some((s) => s.day === d));
+  const fromUrl = params.get('day');
+  const selected = chosen ?? (fromUrl !== null ? [Number(fromUrl)] : empty.length ? empty : Array.from({ length: days }, (_, d) => d));
+  const back = () => navigate(`/trip/${trip.id}`, { replace: true });
+
+  async function run() {
+    if (!trip || !stops || !wishes) return;
+    setBusy(true);
+    setError(undefined);
+    setPlan(undefined);
+    try {
+      const result = await planItinerary({ trip, stops, wishes, weather: weather.days }, { days: [...selected].sort(), pace, interests, request });
+      if (!result.length) throw new AiError('AI không đưa ra được lịch trình. Thử lại, hoặc ghi rõ hơn ở "Yêu cầu thêm".');
+      setPlan(result);
+      const list: Row[] = result.flatMap((d) => d.stops.map((s, i) => ({ key: `${d.day}-${i}`, day: d.day, stop: s, on: true })));
+      setRows(list);
+      // Tìm vị trí thật lần lượt (OpenStreetMap cho 1 lượt/giây)
+      const base = trip.place ?? (stops[0] ? { lat: stops[0].lat, lng: stops[0].lng } : undefined);
+      for (const r of list) {
+        const loc = (await locate(r.stop.name, r.stop, base)) ?? null;
+        setRows((prev) => prev.map((x) => (x.key === r.key ? { ...x, loc, on: x.on && !!loc } : x)));
+      }
+    } catch (e) {
+      setError(e instanceof AiError ? e.message : 'Có lỗi khi hỏi AI. Thử lại nhé.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save() {
+    if (!trip || !plan) return;
+    setSaving(true);
+    for (const r of rows) {
+      if (!r.on || !r.loc) continue;
+      const s = r.stop;
+      await addStop(trip.id, r.day, {
+        name: s.name.trim(),
+        lat: r.loc.lat,
+        lng: r.loc.lng,
+        address: r.loc.address,
+        time: /^\d{2}:\d{2}$/.test(s.time ?? '') ? s.time : undefined,
+        stayMinutes: s.stayMinutes && s.stayMinutes > 0 ? s.stayMinutes : undefined,
+        notes: s.note?.trim() || undefined,
+        caution: [s.caution?.trim(), !r.loc.found && 'Vị trí do AI ước đoán, kiểm tra lại trên Google Maps.'].filter(Boolean).join(' ') || undefined,
+        foods: s.foods?.filter((f) => f.trim()).length ? s.foods.filter((f) => f.trim()) : undefined,
+      });
+    }
+    if (useNotes) {
+      for (const d of plan) {
+        if (!d.dayNote?.trim()) continue;
+        const old = trip.dayNotes?.[d.day]?.trim();
+        await setDayNote(trip.id, d.day, old ? `${old}\n${d.dayNote.trim()}` : d.dayNote.trim());
+      }
+    }
+    back();
+  }
+
+  const loading = rows.some((r) => r.loc === undefined);
+  const count = rows.filter((r) => r.on && r.loc).length;
+
+  return (
+    <div className="page">
+      <header className="topbar form-bar">
+        <button type="button" className="btn ghost" onClick={back}>
+          Huỷ
+        </button>
+        <h1>✨ AI lên lịch trình</h1>
+        <span />
+      </header>
+
+      {!hasAiKey() ? (
+        <div className="empty">
+          <p>Chưa có API key cho AI.</p>
+          <p className="muted">Lấy key Gemini miễn phí rồi dán vào Cài đặt, chỉ mất khoảng 1 phút.</p>
+          <Link to="/settings" className="btn primary">
+            Mở Cài đặt
+          </Link>
+        </div>
+      ) : (
+        <div className="form">
+          <div className="field-group">
+            <span className="label">Lên lịch cho ngày</span>
+            <div className="chips">
+              {Array.from({ length: days }, (_, d) => {
+                const on = selected.includes(d);
+                const n = stops.filter((s) => s.day === d).length;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    className={`chip-toggle${on ? ' on' : ''}`}
+                    aria-pressed={on}
+                    onClick={() => setChosen(on ? selected.filter((x) => x !== d) : [...selected, d])}
+                  >
+                    Ngày {d + 1} · {dayLabel(trip.startDate, d)}
+                    {n > 0 && <span className="muted"> · {n} điểm</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="muted small">Ngày đã có điểm thì AI chỉ thêm điểm mới, không xoá điểm cũ.</span>
+          </div>
+
+          <div className="field-group">
+            <span className="label">Nhịp độ</span>
+            <div className="seg">
+              {PACES.map((p) => (
+                <button key={p.id} type="button" className={pace === p.id ? 'on' : ''} aria-pressed={pace === p.id} onClick={() => setPace(p.id)}>
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="field-group">
+            <span className="label">Gia đình thích</span>
+            <div className="chips">
+              {INTERESTS.map((it) => {
+                const on = interests.includes(it);
+                return (
+                  <button
+                    key={it}
+                    type="button"
+                    className={`chip-toggle${on ? ' on' : ''}`}
+                    aria-pressed={on}
+                    onClick={() => setInterests(on ? interests.filter((x) => x !== it) : [...interests, it])}
+                  >
+                    {it}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <label>
+            Yêu cầu thêm (không bắt buộc)
+            <textarea
+              rows={2}
+              value={request}
+              onChange={(e) => setRequest(e.target.value)}
+              placeholder="Ví dụ: tự lái ô tô, không đi đường quá xấu, muốn ngắm hoàng hôn…"
+            />
+          </label>
+
+          {!trip.place && !trip.destination && (
+            <p className="notice">Chuyến đi chưa có nơi đến. Vào "Sửa" chuyến đi để thêm điểm đến chính, AI sẽ gợi ý chính xác hơn.</p>
+          )}
+
+          <button className="btn primary" onClick={run} disabled={busy || !selected.length}>
+            {busy && !plan ? 'AI đang nghĩ… (thường vài giây)' : plan ? '↻ Hỏi lại' : '✨ Nhờ AI lên lịch'}
+          </button>
+          {error && <p className="error">{error}</p>}
+
+          {plan && (
+            <>
+              {plan.map((d) => (
+                <section key={d.day} className="card ai-day">
+                  <h3 style={{ color: dayColor(d.day) }}>
+                    Ngày {d.day + 1} · {dayLabel(trip.startDate, d.day)}
+                  </h3>
+                  {d.dayNote && <p className="day-note static">⚠ {d.dayNote}</p>}
+                  <ul>
+                    {rows
+                      .filter((r) => r.day === d.day)
+                      .map((r) => (
+                        <li key={r.key} className={r.on ? '' : 'off'}>
+                          <label className="ai-stop">
+                            <input
+                              type="checkbox"
+                              checked={r.on}
+                              disabled={!r.loc}
+                              title={r.loc ? undefined : 'Chưa có vị trí: bấm "🔍 Chọn vị trí" bên dưới'}
+                              onChange={(e) => setRows((prev) => prev.map((x) => (x.key === r.key ? { ...x, on: e.target.checked } : x)))}
+                            />
+                            <span className="grow">
+                              <b>
+                                {r.stop.time && <span className="muted">{r.stop.time} · </span>}
+                                {r.stop.name}
+                              </b>
+                              {r.stop.note && <span className="small block">{r.stop.note}</span>}
+                              {r.stop.caution && <span className="small block warn-text">⚠ {r.stop.caution}</span>}
+                              {!!r.stop.foods?.length && <span className="small block food-text">🍜 {r.stop.foods.join(', ')}</span>}
+                              <span className="small block muted">
+                                {r.stop.stayMinutes ? `ở ${formatMinutes(r.stop.stayMinutes)} · ` : ''}
+                                {r.loc === undefined
+                                  ? 'đang tìm vị trí…'
+                                  : r.loc === null
+                                    ? '✗ chưa tìm được vị trí, chọn vị trí để thêm'
+                                    : r.loc.found
+                                      ? '📍 có trên bản đồ'
+                                      : '≈ vị trí AI ước đoán, nên kiểm tra lại'}
+                              </span>
+                            </span>
+                          </label>
+                          {r.loc === null && (
+                            <LocationPicker
+                              initial={r.stop.name}
+                              near={trip.place}
+                              onPick={(p) =>
+                                setRows((prev) =>
+                                  prev.map((x) => (x.key === r.key ? {
+                                          ...x,
+                                          stop: /\s(hoặc|hay)\s/i.test(x.stop.name) ? { ...x.stop, name: p.name } : x.stop,
+                                          loc: { lat: p.lat, lng: p.lng, address: p.address, found: true },
+                                          on: true,
+                                        } : x)),
+                                )
+                              }
+                            />
+                          )}
+                        </li>
+                      ))}
+                  </ul>
+                </section>
+              ))}
+              {plan.some((d) => d.dayNote) && (
+                <label className="check-line">
+                  <input type="checkbox" checked={useNotes} onChange={(e) => setUseNotes(e.target.checked)} />
+                  Ghi các lưu ý ngày vào "Lưu ý trong ngày"
+                </label>
+              )}
+              <p className="muted small">AI có thể nhầm. Kiểm tra lại giờ mở cửa, đường đi trước khi đi.</p>
+              <button className="btn primary" onClick={save} disabled={loading || saving || !count}>
+                {loading ? 'Đang tìm vị trí trên bản đồ…' : `Thêm ${count} điểm vào lịch trình`}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Tự tìm vị trí cho điểm AI gợi ý mà app không tìm thấy */
+function LocationPicker({ initial, near, onPick }: { initial: string; near?: { lat: number; lng: number }; onPick: (p: SearchResult) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState(initial.split(/\s+(?:hoặc|hay)\s+/i)[0]);
+  const [busy, setBusy] = useState(false);
+  const [results, setResults] = useState<SearchResult[]>();
+
+  async function search() {
+    if (!q.trim()) return;
+    setBusy(true);
+    try {
+      setResults(await searchPlaces(q.trim(), undefined, near));
+    } catch {
+      setResults([]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open)
+    return (
+      <div className="loc-fix">
+        <button type="button" className="btn tiny" onClick={() => { setOpen(true); void search(); }}>
+          🔍 Chọn vị trí
+        </button>
+      </div>
+    );
+  return (
+    <>
+      <div className="loc-fix">
+        <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && search()} placeholder="Tên địa điểm" />
+        <button type="button" className="btn tiny" onClick={search} disabled={busy}>
+          {busy ? 'Đang tìm…' : 'Tìm'}
+        </button>
+      </div>
+      {results && (
+        <ul className="loc-results">
+          {results.length ? (
+            results.slice(0, 5).map((p, i) => (
+              <li key={i}>
+                <button type="button" onClick={() => onPick(p)}>
+                  <b>{p.name}</b>
+                  {p.address && <span className="small block muted">{p.address}</span>}
+                </button>
+              </li>
+            ))
+          ) : (
+            <li className="small muted">Không thấy. Thử gõ tên ngắn hơn, ví dụ "Bến xe Mỹ Đình".</li>
+          )}
+        </ul>
+      )}
+    </>
+  );
+}

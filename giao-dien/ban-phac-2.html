@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Du lịch của mình · Bản phác 2: Muốn làm và thành tựu</title>
+<meta name="claude:search" content="Bản phác giao diện lần 2 của ứng dụng du lịch trên iPhone: lịch trình nổi bật lưu ý và món nên ăn, danh sách muốn làm (wishlist) gồm điểm đến, đồ ăn, check-in, đánh dấu thành tựu, tab chuẩn bị gộp đặt chỗ và đồ mang.">
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1f2933; --muted: #6b7280; --line: #e5e7eb;
+    --primary: #0f766e; --primary-soft: #ccfbf1; --danger: #b91c1c; --warn: #fef3c7;
+    --d1: #0f766e; --d2: #c2410c; --d3: #7c3aed;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9ecef; }
+  .intro { max-width: 1100px; margin: 0 auto; padding: 32px 24px 8px; }
+  .intro h1 { margin: 0 0 6px; font-size: 1.6rem; }
+  .intro p { margin: 0; color: var(--muted); max-width: 70ch; line-height: 1.5; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .legend span { font-size: .8rem; padding: 4px 10px; border-radius: 99px; background: #fff; }
+  .legend .new { background: var(--warn); }
+
+  .gallery { display: flex; flex-wrap: wrap; gap: 36px 28px; justify-content: center; padding: 28px 16px 60px; }
+  figure { margin: 0; display: grid; gap: 10px; justify-items: center; }
+  figcaption { max-width: 340px; text-align: center; font-size: .85rem; color: #374151; line-height: 1.4; }
+  figcaption b { display: block; font-size: .95rem; color: var(--text); }
+  figcaption .tag { display: inline-block; margin-top: 4px; font-size: .72rem; padding: 2px 8px; border-radius: 99px; background: var(--warn); }
+
+  /* Khung iPhone */
+  .phone {
+    width: 340px; height: 700px; border-radius: 44px; background: #111; padding: 12px;
+    box-shadow: 0 20px 40px rgb(0 0 0 / 18%);
+  }
+  .screen { position: relative; height: 100%; border-radius: 34px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+  .status { height: 40px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 26px; font-size: .8rem; font-weight: 600; }
+  .body { flex: 1; overflow: hidden; padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+
+  /* Khung iPad */
+  .body > *, .col-map > *, .col-list > * { flex-shrink: 0; }
+  .ipad { width: 820px; max-width: calc(100vw - 32px); aspect-ratio: 4 / 3; border-radius: 30px; background: #111; padding: 16px; box-shadow: 0 20px 40px rgb(0 0 0 / 18%); }
+  .ipad .screen { border-radius: 16px; }
+  .ipad .body { flex-direction: row; gap: 14px; padding: 0 16px 16px; }
+  .ipad .col-map { flex: 1.3; display: flex; flex-direction: column; gap: 10px; }
+  .ipad .col-list { flex: 1; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+
+  /* Thành phần */
+  .top { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+  .top h2 { margin: 0; font-size: 1.15rem; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top .sub { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
+  .back { color: var(--primary); font-size: .9rem; white-space: nowrap; }
+  .big-title { font-size: 1.6rem; font-weight: 700; margin: 4px 0 2px; }
+  .muted { color: var(--muted); }
+  .small { font-size: .78rem; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font-size: .88rem; white-space: nowrap; }
+  .btn.s { height: 30px; padding: 0 10px; font-size: .78rem; }
+  .btn.p { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--primary); }
+  .btn.danger { color: var(--danger); }
+  .btn.full { width: 100%; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > .grow { flex: 1; }
+
+  .card { background: var(--card); border-radius: 14px; padding: 12px; box-shadow: 0 1px 2px rgb(0 0 0 / 5%); }
+  .notice { background: var(--warn); border-radius: 12px; padding: 10px 12px; font-size: .8rem; line-height: 1.4; display: flex; gap: 8px; align-items: center; }
+  .notice.info { background: #e0f2fe; }
+
+  /* Danh sách chuyến đi */
+  .trip { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; }
+  .cover { width: 64px; height: 64px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-size: 1.5rem; }
+  .trip strong { display: block; }
+  .chip { display: inline-block; font-size: .7rem; padding: 2px 8px; border-radius: 99px; background: var(--primary-soft); color: var(--primary); font-weight: 600; margin-top: 4px; }
+  .chip.gray { background: #f3f4f6; color: var(--muted); }
+  .section-label { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 6px 2px 0; }
+
+  /* Thanh tab trong chuyến đi */
+  .seg { display: flex; background: #e5e7eb; border-radius: 10px; padding: 3px; }
+  .seg span { flex: 1; text-align: center; padding: 7px 0; border-radius: 8px; font-size: .8rem; color: #374151; }
+  .seg span.on { background: #fff; font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / 10%); color: var(--text); }
+
+  .days { display: flex; gap: 6px; overflow: hidden; }
+  .day { flex: none; padding: 5px 12px; border-radius: 10px; background: #fff; border: 1px solid var(--line); font-size: .78rem; line-height: 1.25; }
+  .day b { display: block; font-size: .82rem; }
+  .day.on { color: #fff; border-color: transparent; }
+
+  /* Bản đồ giả lập */
+  .map { position: relative; border-radius: 14px; overflow: hidden; background: #eef1e8; flex: none; }
+  .map svg { display: block; width: 100%; height: 100%; }
+  .pin { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 12px; display: grid; place-items: center; border: 2px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 35%); }
+  .pin.big { transform: scale(1.25); }
+  .pin.add { background: #111827; font-size: 17px; }
+  .map .attr { position: absolute; right: 6px; bottom: 4px; font-size: 9px; color: #555; background: #ffffffcc; padding: 1px 4px; border-radius: 4px; }
+  .map .picking { position: absolute; inset: 0; border: 3px solid var(--primary); border-radius: 14px; pointer-events: none; }
+  .map .hint { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: #111827e6; color: #fff; font-size: .72rem; padding: 5px 10px; border-radius: 99px; white-space: nowrap; }
+
+  /* Điểm dừng */
+  .stop { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; background: #fff; border-radius: 12px; padding: 9px 10px; }
+  .num { width: 26px; height: 26px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+  .stop strong { display: block; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stop .time { font-size: .75rem; color: var(--muted); }
+  .stop.sel { outline: 2px solid var(--primary); }
+  .leg { display: flex; align-items: center; gap: 6px; font-size: .72rem; color: var(--muted); padding: 0 0 0 22px; }
+  .leg::before { content: ""; width: 2px; height: 16px; background: repeating-linear-gradient(var(--line) 0 3px, transparent 3px 6px); margin-right: 6px; }
+  .leg .warn { color: #b45309; }
+
+  .tools { background: #fff; border-radius: 12px; padding: 10px; display: grid; gap: 8px; outline: 2px solid var(--primary); margin-top: -8px; border-top-left-radius: 0; border-top-right-radius: 0; }
+  .field { display: grid; gap: 4px; font-size: .75rem; color: var(--muted); }
+  .input { height: 38px; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 0 12px; display: flex; align-items: center; font-size: .88rem; color: var(--text); }
+  .input.ph { color: #9ca3af; }
+  .input.focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  .input.area { height: 54px; align-items: flex-start; padding-top: 8px; }
+
+  /* Bảng nổi (bottom sheet) */
+  .sheet { background: #fff; border-radius: 18px 18px 0 0; margin: auto -14px -14px; padding: 8px 14px 18px; display: grid; gap: 10px; box-shadow: 0 -6px 20px rgb(0 0 0 / 10%); }
+  .grabber { width: 36px; height: 5px; border-radius: 3px; background: #d1d5db; margin: 0 auto 2px; }
+  .result { padding: 9px 10px; border-radius: 10px; background: var(--bg); font-size: .85rem; }
+  .result span { display: block; font-size: .72rem; color: var(--muted); margin-top: 2px; }
+  .result.on { background: var(--primary-soft); }
+
+  /* Đặt chỗ */
+  .booking { display: grid; grid-template-columns: 40px 1fr; gap: 10px; }
+  .bicon { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 1.2rem; background: #f3f4f6; }
+  .code { font-family: ui-monospace, Menlo, monospace; font-weight: 700; letter-spacing: .06em; background: #f3f4f6; padding: 2px 6px; border-radius: 6px; font-size: .8rem; }
+  .ticket { margin-top: 6px; height: 54px; border-radius: 8px; background: repeating-linear-gradient(45deg, #e5e7eb 0 6px, #f3f4f6 6px 12px); display: grid; place-items: center; font-size: .7rem; color: var(--muted); }
+
+  /* Đồ cần mang */
+  .progress { height: 8px; background: #e5e7eb; border-radius: 99px; overflow: hidden; }
+  .progress i { display: block; height: 100%; background: var(--primary); }
+  .check { display: flex; align-items: center; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: .88rem; }
+  .check:last-child { border-bottom: 0; }
+  .box { width: 22px; height: 22px; border-radius: 6px; border: 2px solid #cbd5e1; flex: none; display: grid; place-items: center; color: #fff; font-size: 13px; }
+  .box.on { background: var(--primary); border-color: var(--primary); }
+  .check.done span { color: var(--muted); text-decoration: line-through; }
+  .group-title { font-size: .75rem; font-weight: 700; color: var(--muted); margin-top: 4px; }
+  .templates { display: flex; gap: 6px; flex-wrap: wrap; }
+  .templates span { font-size: .75rem; padding: 5px 10px; border-radius: 99px; border: 1px dashed #94a3b8; color: #334155; }
+
+  /* Bảng chia sẻ iOS giả lập */
+  .dim { position: absolute; inset: 0; background: rgb(0 0 0 / 35%); }
+  .ios-share { position: absolute; left: 8px; right: 8px; bottom: 8px; background: #f2f2f7; border-radius: 16px; padding: 14px; display: grid; gap: 12px; }
+  .ios-share .file { display: flex; gap: 10px; align-items: center; font-size: .8rem; }
+  .ios-share .file i { width: 36px; height: 44px; border-radius: 6px; background: #fff; display: grid; place-items: center; font-style: normal; font-size: .65rem; color: var(--muted); border: 1px solid var(--line); }
+  .apps { display: flex; justify-content: space-around; }
+  .apps div { display: grid; justify-items: center; gap: 4px; font-size: .68rem; }
+  .apps b { width: 50px; height: 50px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-size: 1.2rem; }
+
+  .fab-row { display: flex; gap: 8px; }
+</style>
+
+<style>
+  .why { max-width: 1100px; margin: 0 auto; padding: 0 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .why div { background: #fff; border-radius: 12px; padding: 12px 14px; font-size: .85rem; line-height: 1.45; }
+  .why b { display: block; margin-bottom: 2px; }
+  .hint-box { border-radius: 12px; padding: 9px 11px; font-size: .78rem; line-height: 1.4; }
+  .hint-box.warn { background: #fef3c7; }
+  .stop2 { background: #fff; border-radius: 12px; padding: 9px 10px; display: grid; gap: 6px; }
+  .stop2 .head { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; }
+  .stop2 strong { display: block; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stop2 .time { font-size: .74rem; color: var(--muted); }
+  .stop2 .head > div, .wish > div { min-width: 0; }
+  .tagline { font-size: .76rem; line-height: 1.35; padding-left: 36px; }
+  .tagline.warn { color: #92400e; }
+  .tagline.food { color: #9a3412; }
+  .star { font-size: .68rem; padding: 1px 6px; border-radius: 99px; background: #fef9c3; color: #854d0e; margin-left: 4px; font-weight: 600; }
+  .trophy { display: flex; align-items: center; gap: 12px; background: linear-gradient(135deg, #0f766e, #34d399); color: #fff; border-radius: 14px; padding: 12px; }
+  .trophy .big { font-size: 1.9rem; }
+  .trophy b { font-size: 1.05rem; display: block; }
+  .trophy .bar { height: 6px; background: #ffffff55; border-radius: 99px; margin-top: 6px; overflow: hidden; }
+  .trophy .bar i { display: block; height: 100%; background: #fff; }
+  .filters { display: flex; gap: 6px; }
+  .filters span { font-size: .72rem; padding: 5px 6px; border-radius: 99px; background: #fff; border: 1px solid var(--line); white-space: nowrap; }
+  .filters span.on { background: var(--text); color: #fff; border-color: var(--text); }
+  .wish { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; padding: 7px 2px; border-bottom: 1px solid var(--line); }
+  .wish:last-child { border-bottom: 0; }
+  .wish .circle { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #cbd5e1; display: grid; place-items: center; font-size: 12px; color: #fff; }
+  .wish .circle.on { background: #ca8a04; border-color: #ca8a04; }
+  .wish b { font-size: .86rem; font-weight: 600; display: block; }
+  .wish .meta { font-size: .7rem; color: var(--muted); }
+  .wish.done b { color: #854d0e; }
+  .pill { font-size: .68rem; padding: 3px 8px; border-radius: 99px; background: var(--primary-soft); color: var(--primary); white-space: nowrap; font-weight: 600; }
+  .pill.gray { background: #f3f4f6; color: var(--muted); }
+  .sec { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 2px -4px; }
+  .sec b { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .sec span { font-size: .78rem; color: var(--primary); }
+  .mini { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; }
+  .mini .bicon { width: 34px; height: 34px; font-size: 1rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips span { font-size: .75rem; padding: 4px 9px; border-radius: 99px; background: #ffedd5; color: #9a3412; }
+  .chips span.add { background: #fff; border: 1px dashed #94a3b8; color: #334155; }
+  .celebrate { text-align: center; font-size: 2.2rem; line-height: 1; }
+  .photo-soon { height: 44px; border-radius: 10px; border: 1px dashed #cbd5e1; display: grid; place-items: center; font-size: .75rem; color: var(--muted); }
+  .badge-row { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+  .badge-row span { font-size: .7rem; background: #fef9c3; color: #854d0e; padding: 2px 7px; border-radius: 99px; font-weight: 600; }
+</style>
+<style>
+  .sum-hero { border-radius: 16px; padding: 14px; color: #fff; background: linear-gradient(135deg,#0f766e,#34d399); display: grid; gap: 2px; }
+  .sum-hero b { font-size: 1.15rem; }
+  .sum-hero span { font-size: .75rem; opacity: .9; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .stats div { background: #fff; border-radius: 12px; padding: 8px 4px; text-align: center; font-size: .66rem; color: var(--muted); line-height: 1.25; }
+  .stats b { display: block; font-size: 1.05rem; color: var(--text); }
+  .pin.gold { background: #ca8a04; font-size: 12px; width: 28px; height: 28px; margin: -14px 0 0 -14px; }
+  .pin.miss { background: #fff; color: #94a3b8; border: 2px dashed #94a3b8; box-shadow: none; }
+  .legend2 { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: .68rem; color: var(--muted); }
+  .legend2 i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 3px; vertical-align: -1px; }
+  .tl { display: grid; gap: 2px; }
+  .tl-day { font-size: .74rem; font-weight: 700; margin-top: 4px; }
+  .tl-row { display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: center; font-size: .8rem; }
+  .tl-row i { width: 10px; height: 10px; border-radius: 50%; }
+  .tl-row span { font-size: .68rem; color: var(--muted); }
+  .tl-row.miss { color: var(--muted); text-decoration: line-through; }
+  .ach { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .ach div { background: #fef9c3; border-radius: 12px; padding: 7px 4px; text-align: center; font-size: .66rem; color: #854d0e; line-height: 1.25; }
+  .ach div b { display: block; font-size: 1.2rem; }
+  .ach div.off { background: #f3f4f6; color: #9ca3af; }
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>Bản phác 2 · Muốn làm và thành tựu</h1>
+  <p>Sửa theo góp ý của bạn. Đây là ảnh tĩnh để duyệt bố cục, lấy ví dụ từ chuyến Vân Hồ – Mộc Châu. Các món ăn trong hình chỉ để minh hoạ.</p>
+</div>
+<div class="why">
+  <div><b>📅 Lịch trình</b>Theo từng ngày, làm nổi bật ⚠ lưu ý và 🍜 món nên ăn.</div>
+  <div><b>⭐ Muốn làm</b>Chuyến nào cũng có. Gồm điểm đến, đồ ăn, check-in. Làm được thì đánh dấu thành tựu 🏆.</div>
+  <div><b>🎒 Chuẩn bị</b>Đặt chỗ và đồ mang, dùng chung cho cả chuyến.</div>
+  <div><b>🏆 Tổng kết</b>Khi chuyến đi kết thúc: đã đi đâu, đạt thành tựu gì, xem trên bản đồ.</div>
+</div>
+<div class="gallery">
+<figure>
+<div class="phone"><div class="screen">
+<div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+<div class="body">
+<div class="top"><span class="back">‹</span><h2>Vân Hồ – Mộc Châu<span class="sub">01/01 – 03/01/2027 · 3 ngày</span></h2><span class="btn s">⋯</span></div>
+<div class="seg"><span class="on">📅 Lịch trình</span><span>⭐ Muốn làm</span><span>🎒 Chuẩn bị</span></div>
+<div class="days"><div class="day"><b>Ngày 1</b>T6, 01/01</div><div class="day on" style="background:var(--d2)"><b>Ngày 2</b>T7, 02/01</div><div class="day"><b>Ngày 3</b>CN, 03/01</div></div>
+<div class="map" style="height:84px">
+  <svg viewBox="0 0 300 120" preserveAspectRatio="none"><rect width="300" height="120" fill="#e8efe0"/><path d="M0 90 C80 70 140 100 300 60" stroke="#fff" stroke-width="6" fill="none"/><polyline points="230,30 120,80 60,70" fill="none" stroke="#c2410c" stroke-width="3" stroke-dasharray="6 6"/></svg>
+  <div class="pin" style="left:77%;top:25%;background:var(--d2)">1</div><div class="pin" style="left:40%;top:67%;background:var(--d2)">2</div><div class="pin" style="left:20%;top:58%;background:var(--d2)">3</div>
+  <div class="attr">© OpenStreetMap</div>
+</div>
+<div class="hint-box warn">⚠ <b>Lưu ý trong ngày:</b> sáng sớm sương mù, 9–12°C. Mặc ấm, đi xe chậm.</div>
+<div class="stop2"><div class="head"><span class="num" style="background:var(--d2)">1</span><div><strong>Đồi Chè Trái Tim<span class="star">⭐</span></strong><span class="time">07:30 · ở 1 giờ 30 phút</span></div><span class="btn s">Chỉ đường</span></div>
+  <div class="tagline warn">⚠ Đường đất trơn khi mưa</div></div>
+<div class="leg">🚗 24 phút · 23 km</div>
+<div class="stop2"><div class="head"><span class="num" style="background:var(--d2)">2</span><div><strong>Mộc Châu Happy Land</strong><span class="time">10:00 · ở 2 giờ</span></div><span class="btn s">Chỉ đường</span></div>
+  <div class="tagline food">🍜 Nên ăn gần đây: bê chao, cá suối nướng</div></div>
+<div class="leg">🚗 6 phút · 2,9 km</div>
+<div class="stop2"><div class="head"><span class="num" style="background:var(--d2)">3</span><div><strong>Cầu kính Bạch Long<span class="star">⭐</span></strong><span class="time">14:00 · ở 2 giờ</span></div><span class="btn s">Chỉ đường</span></div></div>
+</div>
+</div></div>
+<figcaption><b>1 · Lịch trình: nổi bật lưu ý và món nên ăn</b>Mỗi ngày có ô "Lưu ý trong ngày". Mỗi điểm có dòng ⚠ lưu ý và 🍜 món nên ăn, hiện ngay trong danh sách. Dấu ⭐ nghĩa là điểm này có trong Muốn làm.<br><span class="tag">Mới: lưu ý, món nên ăn, 3 tab mới</span></figcaption>
+</figure>
+<figure>
+<div class="phone"><div class="screen">
+<div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+<div class="body">
+<div class="top"><span class="back">‹</span><h2>Đồi Chè Trái Tim<span class="sub">Ngày 2 · T7, 02/01</span></h2><span class="btn s ghost" style="font-weight:700">Xong</span></div>
+<div class="row"><label class="field grow">Giờ đến<span class="input">07:30</span></label><label class="field grow">Ở lại<span class="input">1 giờ 30 phút</span></label></div>
+<label class="field">⚠ Lưu ý<span class="input area">Đường đất trơn khi mưa, đi giày đế bám</span></label>
+<div class="field">🍜 Nên ăn ở đây / gần đây
+  <div class="chips"><span>Bê chao</span><span>Cá suối nướng</span><span class="add">+ Chọn từ Muốn làm</span><span class="add">+ Món khác</span></div>
+</div>
+<label class="field">Ghi chú<span class="input area ph">Ghi chú khác…</span></label>
+<div class="card" style="display:flex;gap:10px;align-items:center;padding:10px 12px"><span style="font-size:1.3rem">⭐</span><div class="grow small">Điểm này có trong <b>Muốn làm</b>. Tới nơi thì bấm "Đã tới" để mở thành tựu.</div></div>
+<div class="row" style="flex-wrap:wrap"><span class="btn s">↑ Lên</span><span class="btn s">↓ Xuống</span><span class="btn s">Chuyển ngày ▾</span><span class="btn s danger">Xoá</span></div>
+<div style="margin-top:auto" class="fab-row"><span class="btn" style="flex:1">Chỉ đường</span><span class="btn p" style="flex:1">✓ Đã tới</span></div>
+</div>
+</div></div>
+<figcaption><b>2 · Sửa một điểm</b>Có hai ô riêng: ⚠ Lưu ý và 🍜 Nên ăn. Món ăn chọn nhanh từ danh sách Muốn làm hoặc gõ món khác. Bấm "Đã tới" là đánh dấu thành tựu ngay từ lịch trình.<br><span class="tag">Mới</span></figcaption>
+</figure>
+<figure>
+<div class="phone"><div class="screen">
+<div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+<div class="body">
+<div class="top"><span class="back">‹</span><h2>Vân Hồ – Mộc Châu<span class="sub">01/01 – 03/01/2027 · 3 ngày</span></h2><span class="btn s">⋯</span></div>
+<div class="seg"><span>📅 Lịch trình</span><span class="on">⭐ Muốn làm</span><span>🎒 Chuẩn bị</span></div>
+<div class="trophy"><span class="big">🏆</span><div class="grow"><b>5 / 14 thành tựu</b><span class="small">Còn 4 điểm đến, 3 món ăn, 2 chỗ check-in</span><div class="bar"><i style="width:36%"></i></div></div></div>
+<div class="filters"><span class="on">Tất cả</span><span>📍 Điểm đến</span><span>🍜 Đồ ăn</span><span>📸 Check-in</span></div>
+<div class="card" style="padding:2px 12px">
+  <div class="wish done"><span class="circle on">✓</span><div><b>Thác Chiềng Khoa</b><span class="meta">📍 Đã tới · T6, 01/01</span></div><span class="pill gray">Ngày 1</span></div>
+  <div class="wish done"><span class="circle on">✓</span><div><b>Bê chao</b><span class="meta">🍜 Đã ăn · 01/01 · "Giòn, chấm muối ớt"</span></div><span></span></div>
+  <div class="wish"><span class="circle"></span><div><b>Đồi Chè Trái Tim</b><span class="meta">📍 Điểm đến</span></div><span class="pill">Ngày 2</span></div>
+  <div class="wish"><span class="circle"></span><div><b>Cá suối nướng</b><span class="meta">🍜 Đồ ăn</span></div><span></span></div>
+  <div class="wish"><span class="circle"></span><div><b>Cầu kính Bạch Long</b><span class="meta">📸 Check-in</span></div><span class="pill">Ngày 2</span></div>
+  <div class="wish"><span class="circle"></span><div><b>Bản Hua Tạt</b><span class="meta">📍 Chưa xếp ngày</span></div><span class="pill gray">+ Xếp</span></div>
+</div>
+<div style="margin-top:auto"><span class="btn p full">+ Thêm điều muốn làm</span></div>
+</div>
+</div></div>
+<figcaption><b>3 · Muốn làm (wishlist)</b>Có ba loại: 📍 điểm đến, 🍜 đồ ăn, 📸 check-in. Thanh thành tựu ở trên cùng. Điểm đến và chỗ check-in có nút "Xếp" để đưa vào một ngày trong lịch trình. Mục đã đạt chuyển màu vàng, kèm ngày và một câu cảm nhận.<br><span class="tag">Mới, chưa có code</span></figcaption>
+</figure>
+<figure>
+<div class="phone"><div class="screen">
+<div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+<div class="body">
+<div class="top"><span class="back">‹</span><h2>Vân Hồ – Mộc Châu<span class="sub">01/01 – 03/01/2027 · 3 ngày</span></h2><span class="btn s">⋯</span></div>
+<div class="seg"><span>📅 Lịch trình</span><span class="on">⭐ Muốn làm</span><span>🎒 Chuẩn bị</span></div>
+<div class="card" style="padding:2px 12px">
+  <div class="wish"><span class="circle"></span><div><b>Cá suối nướng</b><span class="meta">🍜 Đồ ăn</span></div><span></span></div>
+  <div class="wish"><span class="circle"></span><div><b>Cầu kính Bạch Long</b><span class="meta">📸 Check-in</span></div><span class="pill">Ngày 2</span></div>
+</div>
+</div>
+<div class="dim"></div>
+<div class="sheet" style="position:absolute;left:0;right:0;bottom:0;margin:0">
+  <div class="grabber"></div>
+  <div class="celebrate">🎉</div>
+  <b style="text-align:center;font-size:1.05rem">Đã ăn cá suối nướng!</b>
+  <span class="muted small" style="text-align:center">Thành tựu 6 / 14</span>
+  <div class="row"><label class="field grow">Ngày<span class="input">02/01/2027</span></label><label class="field grow">Ở đâu<span class="input">Happy Land ▾</span></label></div>
+  <label class="field">Cảm nhận (không bắt buộc)<span class="input area ph">Thơm, cay, ăn nóng…</span></label>
+  <div class="photo-soon">📷 Gắn ảnh: có ở giai đoạn Kỷ niệm</div>
+  <div class="row"><span class="btn grow">Bỏ qua</span><span class="btn p grow">Lưu thành tựu</span></div>
+</div>
+</div></div>
+<figcaption><b>4 · Đánh dấu thành tựu</b>Bấm vào vòng tròn thì hiện bảng chúc mừng. Ngày tự điền là hôm nay. Có thể chọn ăn ở đâu và ghi một câu cảm nhận. Phần gắn ảnh để dành cho giai đoạn Kỷ niệm.<br><span class="tag">Mới, chưa có code</span></figcaption>
+</figure>
+<figure>
+<div class="phone"><div class="screen">
+<div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+<div class="body">
+<div class="top"><span class="btn s ghost">Huỷ</span><h2 style="text-align:center">Thêm điều muốn làm</h2><span class="btn s ghost" style="font-weight:700">Lưu</span></div>
+<div class="field">Loại<div class="seg"><span>📍 Điểm đến</span><span class="on">🍜 Đồ ăn</span><span>📸 Check-in</span></div></div>
+<label class="field">Tên món<span class="input focus">Cá suối nướng</span></label>
+<label class="field">Ăn ở đâu (không bắt buộc)<span class="input ph">Tên quán, hoặc chọn điểm trong lịch trình</span></label>
+<label class="field">Ghi chú<span class="input area ph">Ai giới thiệu, giá tham khảo…</span></label>
+<div class="muted small">Gợi ý món của Mộc Châu – Vân Hồ:</div>
+<div class="chips"><span class="add">+ Bê chao</span><span class="add">+ Cá suối nướng</span><span class="add">+ Xôi nếp nương</span><span class="add">+ Sữa chua, bánh sữa</span><span class="add">+ Rau cải mèo</span></div>
+<div class="hint-box" style="background:#f3f4f6">Với <b>📍 Điểm đến</b> và <b>📸 Check-in</b>: tìm vị trí giống như khi thêm điểm vào lịch trình (tìm tên, dán link Google Maps, chạm bản đồ).</div>
+</div>
+</div></div>
+<figcaption><b>5 · Thêm điều muốn làm</b>Chọn loại rồi gõ tên. Món ăn không cần vị trí. Món gợi ý lấy từ danh sách tự soạn cho từng vùng. Gợi ý thông minh hơn để dành cho giai đoạn 3.<br><span class="tag">Mới, chưa có code</span></figcaption>
+</figure>
+<figure>
+<div class="phone"><div class="screen">
+<div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+<div class="body">
+<div class="top"><span class="back">‹</span><h2>Vân Hồ – Mộc Châu<span class="sub">01/01 – 03/01/2027 · 3 ngày</span></h2><span class="btn s">⋯</span></div>
+<div class="seg"><span>📅 Lịch trình</span><span>⭐ Muốn làm</span><span class="on">🎒 Chuẩn bị</span></div>
+<div class="hint-box" style="background:#e0f2fe">Dùng chung cho <b>cả chuyến đi</b>, không chia theo ngày.</div>
+<div class="sec"><b>Đặt chỗ · 2</b><span>+ Thêm</span></div>
+<div class="card mini"><span class="bicon">🚌</span><div><strong style="font-size:.88rem">Xe Hà Nội → Vân Hồ</strong><div class="muted small">T6, 01/01 · 06:00 · <span style="color:#b45309">chưa đặt</span></div></div></div>
+<div class="card mini"><span class="bicon">🏨</span><div><strong style="font-size:.88rem">Homestay ở Mộc Châu</strong><div class="muted small">01/01 → 03/01 · 2 đêm · <span style="color:#b45309">chưa đặt</span></div></div></div>
+<div class="sec"><b>Đồ mang · 7/19</b><span>Xem tất cả ›</span></div>
+<div class="card" style="display:grid;gap:6px">
+  <div class="progress"><i style="width:37%"></i></div>
+  <div class="check"><span class="box"></span><span>Áo khoác dày</span></div>
+  <div class="check"><span class="box"></span><span>Khăn, găng tay</span></div>
+  <div class="check"><span class="box"></span><span>Sạc dự phòng</span></div>
+  <span class="muted small">Còn 12 món chưa chuẩn bị</span>
+</div>
+</div>
+</div></div>
+<figcaption><b>6 · Chuẩn bị (cả chuyến)</b>Đặt chỗ và Đồ mang gộp vào một tab, có ghi rõ là dùng chung cho cả chuyến. Phần Đồ mang chỉ hiện các món chưa chuẩn bị; bấm "Xem tất cả" để mở danh sách đầy đủ.<br><span class="tag">Đổi bố cục</span></figcaption>
+</figure>
+<figure>
+<div class="phone"><div class="screen">
+<div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+<div class="body">
+<div class="big-title">Chuyến đi</div>
+<div class="section-label">Sắp tới</div>
+<div class="card trip"><div class="cover" style="background:linear-gradient(135deg,#0f766e,#34d399)">🌲</div>
+  <div><strong>Vân Hồ – Mộc Châu</strong><span class="muted small">Sơn La · 01/01 – 03/01/2027 · 3 ngày</span><div class="badge-row"><span style="background:var(--primary-soft);color:var(--primary)">Còn 15 ngày</span><span>⭐ 14 muốn làm</span></div></div></div>
+<div class="section-label">Đã đi</div>
+<div class="card trip"><div class="cover" style="background:linear-gradient(135deg,#0369a1,#38bdf8)">🌊</div>
+  <div><strong>Quy Nhơn hè 2026</strong><span class="muted small">Quy Nhơn · 12/07 – 15/07 · 4 ngày</span><div class="badge-row"><span>🏆 11/12</span><span>🍜 6 món</span><span>📸 4</span></div></div></div>
+<div class="card trip"><div class="cover" style="background:linear-gradient(135deg,#be123c,#fb7185)">🏮</div>
+  <div><strong>Hội An với bố mẹ</strong><span class="muted small">Hội An · 01/05 – 03/05 · 3 ngày</span><div class="badge-row"><span>🏆 7/9</span><span>🍜 4 món</span><span>📸 3</span></div></div></div>
+<div style="margin-top:auto" class="fab-row"><span class="btn p" style="flex:1">+ Chuyến đi mới</span><span class="btn">Nhập file</span></div>
+</div>
+</div></div>
+<figcaption><b>7 · Danh sách chuyến đi</b>Chuyến sắp tới hiện số điều muốn làm. Chuyến đã đi hiện thành tựu đạt được: tổng số, số món đã ăn, số chỗ đã check-in.<br><span class="tag">Mới</span></figcaption>
+</figure>
+<figure>
+<div class="phone"><div class="screen">
+<div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+<div class="body">
+<div class="top"><span class="back">‹</span><h2>Tổng kết chuyến đi</h2><span class="btn s">Chia sẻ</span></div>
+<div class="sum-hero"><span>🌲 Đã kết thúc · 01/01 – 03/01/2027</span><b>Vân Hồ – Mộc Châu</b><span>3 ngày · Sơn La</span></div>
+<div class="stats"><div><b>7</b>điểm đã tới</div><div><b>138</b>km đã đi</div><div><b>4</b>món đã ăn</div><div><b>3</b>check-in</div></div>
+<div class="map" style="height:250px">
+  <svg viewBox="0 0 300 250" preserveAspectRatio="none">
+    <rect width="300" height="250" fill="#e8efe0"/>
+    <path d="M0 200 C70 170 120 190 180 150 S260 120 300 110" stroke="#fff" stroke-width="7" fill="none"/>
+    <path d="M150 0 C140 60 120 110 90 250" stroke="#fff" stroke-width="4" fill="none"/>
+    <ellipse cx="80" cy="70" rx="40" ry="24" fill="#cfe3c0"/><ellipse cx="230" cy="200" rx="50" ry="22" fill="#cfe3c0"/>
+    <polyline points="262,118 236,160" fill="none" stroke="#0f766e" stroke-width="3" stroke-dasharray="6 6"/>
+    <polyline points="236,160 150,62 60,150 40,118" fill="none" stroke="#c2410c" stroke-width="3" stroke-dasharray="6 6"/>
+    <polyline points="110,168 58,190" fill="none" stroke="#7c3aed" stroke-width="3" stroke-dasharray="6 6"/>
+  </svg>
+  <div class="pin gold" style="left:87%;top:47%">🏆</div>
+  <div class="pin" style="left:79%;top:64%;background:var(--d1)">2</div>
+  <div class="pin gold" style="left:50%;top:25%">📸</div>
+  <div class="pin gold" style="left:20%;top:60%">🍜</div>
+  <div class="pin gold" style="left:13%;top:47%">📸</div>
+  <div class="pin" style="left:37%;top:67%;background:var(--d3)">1</div>
+  <div class="pin" style="left:19%;top:76%;background:var(--d3)">2</div>
+  <div class="pin miss" style="left:68%;top:88%">?</div>
+  <div class="attr">© OpenStreetMap</div>
+</div>
+<div class="legend2"><span><i style="background:var(--d1)"></i>Ngày 1</span><span><i style="background:var(--d2)"></i>Ngày 2</span><span><i style="background:var(--d3)"></i>Ngày 3</span><span>🏆🍜📸 thành tựu</span><span>? chưa tới</span></div>
+<div class="trophy" style="padding:10px 12px"><span class="big" style="font-size:1.5rem">🏆</span><div class="grow"><b style="font-size:.95rem">11 / 14 thành tựu · 79%</b><div class="bar"><i style="width:79%"></i></div></div></div>
+</div>
+</div></div>
+<figcaption><b>8 · Tổng kết: bản đồ cả chuyến</b>Mở được khi chuyến đi đã kết thúc. Bản đồ gom cả 3 ngày, mỗi ngày một màu. Chỗ đạt thành tựu hiện huy hiệu vàng 🏆 🍜 📸. Chỗ muốn tới mà chưa tới hiện dấu "?" viền đứt. Bấm vào huy hiệu để xem ngày đạt và câu cảm nhận.<br><span class="tag">Mới, chưa có code</span></figcaption>
+</figure>
+<figure>
+<div class="phone"><div class="screen">
+<div class="status"><span>9:41</span><span>●●● 🔋</span></div>
+<div class="body">
+<div class="top"><span class="back">‹</span><h2>Tổng kết chuyến đi</h2><span class="btn s">Chia sẻ</span></div>
+<div class="sec"><b>Hành trình từng ngày</b><span></span></div>
+<div class="card tl" style="padding:8px 12px">
+  <div class="tl-day" style="color:var(--d1)">Ngày 1 · T6, 01/01</div>
+  <div class="tl-row"><i style="background:var(--d1)"></i>Thác Chiềng Khoa 🏆<span>11:10</span></div>
+  <div class="tl-row"><i style="background:var(--d1)"></i>Lóng Luông · 🍜 bê chao<span>13:40</span></div>
+  <div class="tl-day" style="color:var(--d2)">Ngày 2 · T7, 02/01</div>
+  <div class="tl-row"><i style="background:var(--d2)"></i>Đồi Chè Trái Tim 📸<span>07:40</span></div>
+  <div class="tl-row"><i style="background:var(--d2)"></i>Happy Land · 🍜 cá suối nướng<span>10:15</span></div>
+  <div class="tl-row"><i style="background:var(--d2)"></i>Cầu kính Bạch Long 📸<span>14:30</span></div>
+  <div class="tl-day" style="color:var(--d3)">Ngày 3 · CN, 03/01</div>
+  <div class="tl-row"><i style="background:var(--d3)"></i>Rừng thông Bản Áng 📸<span>08:05</span></div>
+  <div class="tl-row"><i style="background:var(--d3)"></i>Thác Dải Yếm<span>09:40</span></div>
+</div>
+<div class="sec"><b>Thành tựu</b><span>11/14</span></div>
+<div class="ach">
+  <div><b>🏞️</b>Thác Chiềng Khoa</div><div><b>🍜</b>Bê chao</div><div><b>📸</b>Đồi chè Trái Tim</div>
+  <div><b>🍜</b>Cá suối nướng</div><div><b>📸</b>Cầu kính</div><div class="off"><b>?</b>Bản Hua Tạt</div>
+</div>
+<div class="sec"><b>Để dành lần sau</b><span></span></div>
+<div class="card" style="padding:8px 12px;font-size:.8rem;line-height:1.6">📍 Bản Hua Tạt · 🍜 Xôi nếp nương · 📸 Thung lũng mận Nà Ka<div class="muted small">Bấm để chép sang một chuyến đi mới</div></div>
+</div>
+</div></div>
+<figcaption><b>9 · Tổng kết: cuộn xuống</b>Hành trình từng ngày, có giờ đã tới thật và món đã ăn ở mỗi điểm. Bảng huy hiệu thành tựu. Mục "Để dành lần sau" gom những điều chưa làm được, bấm để chép sang chuyến đi sau. Nút Chia sẻ gửi trang tổng kết cho người thân.<br><span class="tag">Mới, chưa có code</span></figcaption>
+</figure>
+
+</div>
+</body>
+</html>
