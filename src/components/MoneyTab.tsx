@@ -271,7 +271,7 @@ function ExpenseRow({
       </Link>
       <span className="eamount">
         {e.actual !== undefined ? (
-          <>
+          <Link to={href} className="eamount-link" aria-label={`Sửa ${e.title}`}>
             <b className={over ? "over" : under ? "under" : ""}>
               {shortVND(e.actual)}
             </b>
@@ -280,10 +280,12 @@ function ExpenseRow({
                 ? `KH ${shortVND(e.planned)}`
                 : "phát sinh"}
             </span>
-          </>
+          </Link>
         ) : (
           <>
-            <span className="planned">{shortVND(e.planned ?? 0)}</span>
+            <Link to={href} className="planned" aria-label={`Sửa ${e.title}`}>
+              {shortVND(e.planned ?? 0)}
+            </Link>
             {spentInGroup === 0 && (
               <button
                 className="pay"

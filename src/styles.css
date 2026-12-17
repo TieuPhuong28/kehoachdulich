@@ -528,3 +528,7 @@ html { scrollbar-gutter: stable; }
 .day-total .over { color: #dc2626; }
 .day-total.empty-total { background: var(--card); color: var(--muted); border: 1px dashed var(--line); }
 .day-total.empty-total .small { color: var(--primary); font-weight: 600; }
+
+/* Bấm vào số tiền cũng mở form sửa */
+.eamount-link { display: grid; justify-items: end; color: inherit; text-decoration: none; }
+.eamount a.planned { text-decoration: none; }
