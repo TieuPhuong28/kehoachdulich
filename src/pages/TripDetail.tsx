@@ -33,7 +33,7 @@ import { alertText, prepAlerts } from '../lib/prep';
 import { directionsUrl, viewUrl } from '../lib/gmaps';
 import { shortVND } from '../lib/money';
 import { formatKm, useLegs, type Leg } from '../lib/travel';
-import { summaryOf, useTripWeather, type TripWeather } from '../lib/weather';
+import { iconOf, range, summaryOf, useTripWeather, warningsOf, type DayWeather, type TripWeather } from '../lib/weather';
 import { NotFound } from './TripForm';
 
 const TABS = [
@@ -187,7 +187,8 @@ function PlanTab({
         {Array.from({ length: days }, (_, i) => (
           <button
             key={i}
-            className={i === today ? 'on' : ''}
+            className={`${i === today ? 'on' : ''}${dateOfDay(trip.startDate, i) === todayISO() ? ' is-today' : ''}`}
+            aria-current={dateOfDay(trip.startDate, i) === todayISO() ? 'date' : undefined}
             style={i === today ? { background: dayColor(i), borderColor: dayColor(i) } : undefined}
             onClick={() => {
               setDay(i);
@@ -195,8 +196,11 @@ function PlanTab({
               closeAdd();
             }}
           >
-            <strong>Ngày {i + 1}</strong>
-            <span>{dayLabel(trip.startDate, i)}</span>
+            <strong>
+              Ngày {i + 1}
+              {dateOfDay(trip.startDate, i) === todayISO() && <span className="today-dot" aria-hidden />}
+            </strong>
+            <span>{dateOfDay(trip.startDate, i) === todayISO() ? 'Hôm nay' : dayLabel(trip.startDate, i)}</span>
             <DayChip weather={weather.days[i]} />
             <DayMoneyChip expenses={expenses.filter((e) => e.day === i)} started={started} />
           </button>
@@ -227,8 +231,18 @@ function PlanTab({
         />
       ) : (
         <div className="plan-list">
-          <DaySummary stops={dayStops} legs={legs} eventTimes={dayEvents.map((ev) => ev.time)} />
-          <WeatherCard weather={weather.days[today]} loading={weather.loading} noPlace={weather.noPlace} />
+          <DayHeader
+            tripId={trip.id}
+            day={today}
+            stops={dayStops}
+            legs={legs}
+            eventTimes={dayEvents.map((ev) => ev.time)}
+            expenses={expenses.filter((e) => e.day === today)}
+            started={started}
+            weather={weather.days[today]}
+            weatherLoading={weather.loading}
+            noPlace={weather.noPlace}
+          />
           <DayNote key={`${trip.id}-${today}`} tripId={trip.id} day={today} text={trip.dayNotes?.[today]} />
           {dayEvents.length > 0 && (
             <ul className="day-events">
@@ -268,7 +282,6 @@ function PlanTab({
               ))}
             </ol>
           )}
-          <DayMoneyTotal tripId={trip.id} day={today} started={started} expenses={expenses.filter((e) => e.day === today)} />
           <div className="actions">
             <button className="btn primary grow" onClick={() => setAdding('search')}>
               + Thêm điểm
@@ -397,11 +410,13 @@ function StopRow({
   selected: boolean;
   onSelect: () => void;
 }) {
-  const summary = [stop.time, stop.stayMinutes && `ở ${formatMinutes(stop.stayMinutes)}`].filter(Boolean).join(' · ');
+  // Giờ đã nằm ở cột bên trái, dòng phụ chỉ còn thời gian ở lại
+  const summary = stop.stayMinutes ? `ở ${formatMinutes(stop.stayMinutes)}` : '';
 
   return (
     <li className={`stop${selected ? ' selected' : ''}${stop.visitedAt ? ' visited' : ''}`}>
       <button className="stop-main" onClick={onSelect} aria-expanded={selected}>
+        <span className={`tl-time${stop.time ? '' : ' none'}`}>{stop.time ?? '--:--'}</span>
         <span className="num" style={{ background: dayColor(stop.day) }}>
           {stop.visitedAt ? '✓' : index + 1}
         </span>
@@ -418,8 +433,9 @@ function StopRow({
             <span className="muted small">{stop.address}</span>
           ) : (
             (summary || stop.visitedAt) && (
-              <span className="muted small">
-                {stop.visitedAt ? `Đã tới ${clock(stop.visitedAt)}` : summary}
+              <span className="stop-sub">
+                {stop.visitedAt && <span className="chip-done">✓ Đã tới {clock(stop.visitedAt)}</span>}
+                {summary && <span className="muted small">{summary}</span>}
               </span>
             )
           )}
@@ -677,9 +693,36 @@ function DayMoneyChip({ expenses, started }: { expenses: Expense[]; started: boo
   );
 }
 
-/** Tóm tắt ngày: số điểm, từ mấy giờ tới mấy giờ, tổng thời gian đi đường */
-function DaySummary({ stops, legs, eventTimes }: { stops: Stop[]; legs?: Leg[]; eventTimes: (string | undefined)[] }) {
-  if (!stops.length) return null;
+/**
+ * Ô đầu ngày: khung giờ, đi đường, và 3 ô số liệu (điểm · tiền · thời tiết).
+ * Thời tiết chỉ một ô nhỏ, bấm để mở thẻ đầy đủ; lưu ý thời tiết luôn hiện một dòng.
+ */
+function DayHeader({
+  tripId,
+  day,
+  stops,
+  legs,
+  eventTimes,
+  expenses,
+  started,
+  weather,
+  weatherLoading,
+  noPlace,
+}: {
+  tripId: string;
+  day: number;
+  stops: Stop[];
+  legs?: Leg[];
+  eventTimes: (string | undefined)[];
+  expenses: Expense[];
+  started: boolean;
+  weather?: DayWeather;
+  weatherLoading: boolean;
+  noPlace: boolean;
+}) {
+  const [showWeather, setShowWeather] = useState(false);
+
+  // Khung giờ: từ giờ sớm nhất (kể cả xe, nhận phòng) tới lúc rời điểm cuối
   const starts = [...stops.map((s) => toMin(s.time)), ...eventTimes.map(toMin)].filter((m): m is number => m !== undefined);
   const ends = stops
     .map((s) => {
@@ -690,46 +733,73 @@ function DaySummary({ stops, legs, eventTimes }: { stops: Stop[]; legs?: Leg[]; 
   const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   const from = starts.length ? Math.min(...starts) : undefined;
   const to = ends.length ? Math.max(...ends) : undefined;
-  const drive = legs?.length ? legs.reduce((s, l) => s + l.minutes, 0) : 0;
-  const parts = [
-    `${stops.length} điểm`,
-    from !== undefined && to !== undefined && to > from && `${hhmm(from)} – ${hhmm(to)}`,
+  const drive = legs?.length ? legs.reduce((sum, l) => sum + l.minutes, 0) : 0;
+  const line = [
+    from !== undefined && to !== undefined && to > from && `🕘 ${hhmm(from)} – ${hhmm(to)}`,
     drive > 0 && `🚗 ${formatMinutes(drive)} đi đường${legs!.some((l) => l.estimated) ? ' (ước tính)' : ''}`,
   ].filter(Boolean);
-  return <p className="day-summary">{parts.join(' · ')}</p>;
-}
 
-/** 💰 Tổng tiền cuối ngày, bấm để sang tab Chi phí */
-function DayMoneyTotal({ tripId, day, started, expenses }: { tripId: string; day: number; started: boolean; expenses: Expense[] }) {
+  const visited = stops.filter((s) => s.visitedAt).length;
   const { planned, actual } = moneyTotals(expenses);
-  if (!planned && !actual) {
-    return (
-      <Link className="day-total empty-total" to={`/trip/${tripId}/expense/new?mode=${started ? 'spend' : 'plan'}&day=${day}`}>
-        <span>💰</span>
-        <span className="grow">Ngày {day + 1} chưa có chi phí</span>
-        <span className="small">+ Thêm</span>
-      </Link>
-    );
-  }
+  const showActual = started ? actual > 0 : !planned && actual > 0;
   const over = planned > 0 && actual > planned;
+  const warnings = weather ? warningsOf(weather) : [];
+
   return (
-    <Link className="day-total" to={`/trip/${tripId}?tab=money`}>
-      <span>💰</span>
-      <span className="grow">
-        <b>Tổng ngày {day + 1}:</b>{' '}
-        {actual ? (
-          <>
-            đã chi <b className={over ? 'over' : ''}>{shortVND(actual)}</b>
-            {planned > 0 && <span className="muted"> / dự kiến {shortVND(planned)}</span>}
-          </>
-        ) : (
-          <>
-            dự kiến <b>{shortVND(planned)}</b>
-          </>
-        )}
-      </span>
-      <span>›</span>
-    </Link>
+    <section className="day-head" aria-label={`Tóm tắt ngày ${day + 1}`}>
+      {line.length > 0 && <p className="day-head-line">{line.join(' · ')}</p>}
+      <div className="day-stats">
+        <div className="stat">
+          <b>{stops.length}</b>
+          <span>{started && stops.length ? `điểm · ${visited} đã tới` : 'điểm'}</span>
+        </div>
+        <Link
+          className="stat"
+          to={planned || actual ? `/trip/${tripId}?tab=money` : `/trip/${tripId}/expense/new?mode=${started ? 'spend' : 'plan'}&day=${day}`}
+        >
+          {planned || actual ? (
+            <>
+              <b className={over ? 'over' : ''}>{shortVND(showActual ? actual : planned)}</b>
+              <span>{showActual ? (planned ? `đã chi / KH ${shortVND(planned)}` : 'đã chi') : 'dự kiến'}</span>
+            </>
+          ) : (
+            <>
+              <b className="add">+ 💰</b>
+              <span>chưa có chi phí</span>
+            </>
+          )}
+        </Link>
+        <button
+          type="button"
+          className={`stat${showWeather ? ' on' : ''}`}
+          onClick={() => setShowWeather((v) => !v)}
+          aria-expanded={showWeather}
+          disabled={!weather}
+        >
+          {weather ? (
+            <>
+              <b>
+                {iconOf(weather)} {weather.mode === 'climate' && '~'}
+                {range(weather)}
+              </b>
+              <span>{weather.rainPct !== undefined ? `mưa ${weather.rainPct}%` : 'thời tiết'} {showWeather ? '▴' : '▾'}</span>
+            </>
+          ) : (
+            <>
+              <b>{weatherLoading ? '…' : '—'}</b>
+              <span>{weatherLoading ? 'thời tiết' : noPlace ? 'chưa có vị trí' : 'chưa có'}</span>
+            </>
+          )}
+        </button>
+      </div>
+      {!showWeather && warnings.length > 0 && (
+        <button type="button" className="day-head-warn" onClick={() => setShowWeather(true)}>
+          ⚠ {warnings[0]}
+          {warnings.length > 1 && ` (+${warnings.length - 1})`}
+        </button>
+      )}
+      {showWeather && <WeatherCard weather={weather} loading={weatherLoading} noPlace={noPlace} />}
+    </section>
   );
 }
 
