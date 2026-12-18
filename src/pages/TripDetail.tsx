@@ -263,8 +263,10 @@ function PlanTab({
   const [picked, setPicked] = useState<{ lat: number; lng: number }>();
 
   const days = dayCount(trip.startDate, trip.endDate);
-  const today = Math.min(day, days - 1);
-  const dayStops = stops.filter((s) => s.day === today);
+  // day = -1: xem cả chuyến
+  const all = day < 0 && days > 1;
+  const today = all ? 0 : Math.min(Math.max(day, 0), days - 1);
+  const dayStops = all ? [] : stops.filter((s) => s.day === today);
   const legs = useLegs(dayStops);
   const wishFoods = wishes.filter((w) => w.kind === 'food').map((w) => w.name);
   const started = todayISO() >= trip.startDate;
@@ -278,12 +280,26 @@ function PlanTab({
   return (
     <>
       <nav className="days">
+        {days > 1 && (
+          <button
+            className={`all-days${all ? ' on' : ''}`}
+            onClick={() => {
+              setDay(-1);
+              setSelectedId(undefined);
+              closeAdd();
+            }}
+          >
+            <strong>Cả chuyến</strong>
+            <span>{days} ngày</span>
+            <span className="day-weather">{stops.length} điểm</span>
+          </button>
+        )}
         {Array.from({ length: days }, (_, i) => (
           <button
             key={i}
-            className={`${i === today ? 'on' : ''}${dateOfDay(trip.startDate, i) === todayISO() ? ' is-today' : ''}`}
+            className={`${!all && i === today ? 'on' : ''}${dateOfDay(trip.startDate, i) === todayISO() ? ' is-today' : ''}`}
             aria-current={dateOfDay(trip.startDate, i) === todayISO() ? 'date' : undefined}
-            style={i === today ? { background: dayColor(i), borderColor: dayColor(i) } : undefined}
+            style={!all && i === today ? { background: dayColor(i), borderColor: dayColor(i) } : undefined}
             onClick={() => {
               setDay(i);
               setSelectedId(undefined);
@@ -302,7 +318,7 @@ function PlanTab({
       </nav>
 
       <MapView
-        stops={dayStops}
+        stops={all ? stops : dayStops}
         selectedId={selectedId}
         onSelect={setSelectedId}
         onPick={adding === 'map' ? (lat, lng) => setPicked({ lat, lng }) : undefined}
@@ -310,7 +326,19 @@ function PlanTab({
         base={trip.place}
       />
 
-      {adding ? (
+      {all ? (
+        <AllDays
+          trip={trip}
+          stops={stops}
+          expenses={expenses}
+          started={started}
+          weather={weather}
+          onOpen={(d, stopId) => {
+            setDay(d);
+            setSelectedId(stopId);
+          }}
+        />
+      ) : adding ? (
         <AddStopPanel
           tripId={trip.id}
           day={today}
@@ -396,6 +424,76 @@ function PlanTab({
   );
 }
 
+/** Cả chuyến: mỗi ngày một khối, bấm ngày hoặc điểm để mở ngày đó */
+function AllDays({
+  trip,
+  stops,
+  expenses,
+  started,
+  weather,
+  onOpen,
+}: {
+  trip: Trip;
+  stops: Stop[];
+  expenses: Expense[];
+  started: boolean;
+  weather: TripWeather;
+  onOpen: (day: number, stopId?: string) => void;
+}) {
+  const days = dayCount(trip.startDate, trip.endDate);
+  const { planned, actual } = moneyTotals(expenses);
+  const visited = stops.filter((s) => s.visitedAt).length;
+  return (
+    <div className="plan-list all-days-list">
+      <p className="day-head-line">
+        {[
+          `${days} ngày · ${stops.length} điểm`,
+          started && stops.length > 0 && `${visited} đã tới`,
+          (planned || actual) && `💰 ${started && actual ? `đã chi ${shortVND(actual)}` : `dự kiến ${shortVND(planned)}`}`,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      {Array.from({ length: days }, (_, d) => {
+        const list = stops.filter((s) => s.day === d);
+        const w = weather.days[d];
+        const isToday = dateOfDay(trip.startDate, d) === todayISO();
+        return (
+          <section key={d} className="ad-day">
+            <button className="ad-head" onClick={() => onOpen(d)}>
+              <span className="ad-dot" style={{ background: dayColor(d) }} />
+              <b>Ngày {d + 1}</b>
+              <span className="muted small grow">
+                {isToday ? 'Hôm nay' : dayLabel(trip.startDate, d)}
+                {w && ` · ${iconOf(w)} ${range(w)}`}
+              </span>
+              <DayMoneyChip expenses={expenses.filter((e) => e.day === d)} started={started} />
+              <span className="muted">›</span>
+            </button>
+            {list.length === 0 ? (
+              <p className="muted small ad-empty">Chưa có điểm nào</p>
+            ) : (
+              <ol className="ad-stops">
+                {list.map((s, i) => (
+                  <li key={s.id}>
+                    <button onClick={() => onOpen(d, s.id)} className={s.visitedAt ? 'visited' : ''}>
+                      <span className="tl-time">{s.time ?? '--:--'}</span>
+                      <span className="num" style={{ background: dayColor(d) }}>
+                        {s.visitedAt ? '✓' : i + 1}
+                      </span>
+                      <span className="grow ad-name">{s.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 /** ⚠ Lưu ý trong ngày: bấm để sửa */
 function DayNote({ tripId, day, text }: { tripId: string; day: number; text?: string }) {
   const [editing, setEditing] = useState(false);
@@ -456,10 +554,30 @@ function freeTime(from: Stop, to: Stop, leg?: Leg) {
   return { minutes: Math.round(free), meal };
 }
 
+/** Trễ dưới mức này thì bỏ qua (đường đi là ước tính) */
+const LATE_TOLERANCE = 10;
+
+/**
+ * Giờ không khớp giữa hai điểm liền nhau:
+ * điểm sau đặt giờ sớm hơn / trùng điểm trước, hoặc không kịp tới (giờ đến + ở lại + đường đi > giờ điểm sau).
+ */
+function timeIssue(from: Stop, to: Stop, leg?: Leg): string | undefined {
+  const a = toMin(from.time);
+  const b = toMin(to.time);
+  if (a === undefined || b === undefined) return undefined;
+  if (b < a) return `giờ sớm hơn điểm trước (${from.time})`;
+  if (b === a) return `trùng giờ với điểm trước (${from.time})`;
+  if (!leg) return undefined;
+  const late = a + (from.stayMinutes ?? 0) + leg.minutes - b;
+  if (late < LATE_TOLERANCE) return undefined;
+  return `không kịp, trễ ~${formatMinutes(Math.round(late))}`;
+}
+
 function LegRow({ leg, from, to }: { leg?: Leg; from: Stop; to: Stop }) {
   const free = freeTime(from, to, leg);
+  const issue = timeIssue(from, to, leg);
   return (
-    <li className="leg" aria-label="Thời gian di chuyển">
+    <li className={`leg${issue ? ' has-issue' : ''}`} aria-label="Thời gian di chuyển">
       {!leg ? (
         <span className="muted">🚗 …</span>
       ) : leg.estimated ? (
@@ -477,6 +595,7 @@ function LegRow({ leg, from, to }: { leg?: Leg; from: Stop; to: Stop }) {
           {free.meal && ` – ${free.meal}`}
         </span>
       )}
+      {issue && <span className="time-issue">⏰ {to.name}: {issue}</span>}
     </li>
   );
 }
@@ -894,6 +1013,7 @@ function DayHeader({
   const showActual = started ? actual > 0 : !planned && actual > 0;
   const over = planned > 0 && actual > planned;
   const warnings = weather ? warningsOf(weather) : [];
+  const timeIssues = stops.slice(1).filter((s, i) => timeIssue(stops[i], s, legs?.[i])).length;
 
   return (
     <section className="day-head" aria-label={`Tóm tắt ngày ${day + 1}`}>
@@ -949,6 +1069,9 @@ function DayHeader({
         </button>
       )}
       {showWeather && <WeatherCard weather={weather} loading={weatherLoading} noPlace={noPlace} />}
+      {timeIssues > 0 && (
+        <p className="day-head-warn time">⏰ {timeIssues} chỗ giờ giấc không khớp, xem bên dưới</p>
+      )}
     </section>
   );
 }

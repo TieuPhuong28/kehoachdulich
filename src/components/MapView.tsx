@@ -59,12 +59,19 @@ export default function MapView({ stops, selectedId, onSelect, onPick, picked, b
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         maxZoom={19}
       />
-      <Polyline positions={stops.map((s) => [s.lat, s.lng] as [number, number])} pathOptions={{ color: dayColor(stops[0]?.day ?? 0), weight: 3, dashArray: '6 6' }} />
-      {stops.map((s, i) => (
+      {/* Mỗi ngày một đường, một màu (xem cả chuyến thì có nhiều ngày) */}
+      {[...new Set(stops.map((s) => s.day))].map((d) => (
+        <Polyline
+          key={d}
+          positions={stops.filter((s) => s.day === d).map((s) => [s.lat, s.lng] as [number, number])}
+          pathOptions={{ color: dayColor(d), weight: 3, dashArray: '6 6' }}
+        />
+      ))}
+      {stops.map((s) => (
         <Marker
           key={s.id}
           position={[s.lat, s.lng]}
-          icon={numberIcon(i + 1, dayColor(s.day), s.id === selectedId)}
+          icon={numberIcon(stops.filter((x) => x.day === s.day).indexOf(s) + 1, dayColor(s.day), s.id === selectedId)}
           eventHandlers={{ click: () => onSelect?.(s.id) }}
         >
           <Tooltip direction="top" offset={[0, -12]}>

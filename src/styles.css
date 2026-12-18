@@ -713,3 +713,28 @@ button.trip-progress { cursor: pointer; }
 .qf-list .meta { font-size: 0.78rem; color: var(--muted); }
 .qf-icon { flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--bg); display: grid; place-items: center; }
 .qf-go { flex: none; color: var(--primary); font-weight: 600; font-size: 0.88rem; }
+
+/* Lịch trình: giờ không khớp */
+.stops li.leg .time-issue { flex-basis: 100%; white-space: normal; color: #b91c1c; font-weight: 600; font-size: 0.8rem; }
+.day-head-warn.time { margin: 0; color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
+
+/* Lịch trình: Cả chuyến */
+.days button.all-days { border-style: dashed; }
+.days button.all-days.on { background: var(--text); border-color: var(--text); border-style: solid; }
+.all-days-list { display: grid; gap: 10px; }
+.all-days-list > .day-head-line { margin: 4px 0 0; }
+.ad-day { background: var(--card); border-radius: var(--radius); padding: 4px 12px 8px; }
+.ad-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 0; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; min-height: 44px; }
+.ad-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.ad-empty { margin: 0 0 6px 18px; }
+.ad-stops { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.ad-stops button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 0; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; min-height: 40px; }
+.ad-stops button.visited .ad-name { color: var(--muted); }
+.ad-stops .num { flex: 0 0 22px; height: 22px; font-size: 0.75rem; }
+.ad-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Trang chủ: số liệu kỷ niệm */
+.memory-stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-bottom: 10px; }
+.memory-stats div { background: var(--card); border-radius: 12px; padding: 10px 6px; display: grid; justify-items: center; gap: 2px; }
+.memory-stats b { font-size: 1.25rem; color: var(--text); }
+.memory-stats span { font-size: 0.75rem; color: var(--muted); text-align: center; }

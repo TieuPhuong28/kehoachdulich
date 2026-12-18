@@ -148,6 +148,7 @@ function PastTrips({ trips, wishStats, counts }: { trips: Trip[]; wishStats?: Ma
   return (
     <section>
       <h2 className="section-label">Đã đi · {trips.length} chuyến</h2>
+      <MemoryStats trips={trips} wishStats={wishStats} />
       <ul className="past-list">
         {shown.map((t) => {
           const cover = coverOf(t);
@@ -258,4 +259,37 @@ function TripChip({ trip, stops, today, hasWishes }: { trip: Trip; stops: number
   }
   const left = dayCount(today, trip.startDate) - 1;
   return <span className="chip">{left === 1 ? 'Ngày mai' : `Còn ${left} ngày`}</span>;
+}
+
+/**
+ * Số liệu kỷ niệm của các chuyến đã đi: số chuyến, số nơi (theo "Điểm đến", không có thì theo tên chuyến),
+ * số món đã ăn và số mục Muốn làm đã đạt (🏆).
+ */
+function MemoryStats({ trips, wishStats }: { trips: Trip[]; wishStats?: Map<string, WishStats> }) {
+  // Không ghi Điểm đến thì lấy tên chuyến (thường là tên nơi: "Phú Quốc", "Huế")
+  const places = new Set(trips.map((t) => (t.destination.trim() || t.name.trim()).toLowerCase()).filter(Boolean)).size;
+  let foods = 0;
+  let done = 0;
+  for (const t of trips) {
+    const ws = wishStats?.get(t.id);
+    foods += ws?.food ?? 0;
+    done += ws?.done ?? 0;
+  }
+  const items = [
+    { n: trips.length, label: 'chuyến' },
+    places > 0 && { n: places, label: 'nơi' },
+    foods > 0 && { n: foods, label: 'món đã ăn' },
+    done > 0 && { n: done, label: '🏆 đã đạt' },
+  ].filter((x): x is { n: number; label: string } => !!x);
+  if (items.length < 2) return null;
+  return (
+    <div className="memory-stats" aria-label="Kỷ niệm các chuyến đã đi">
+      {items.map((x) => (
+        <div key={x.label}>
+          <b>{x.n}</b>
+          <span>{x.label}</span>
+        </div>
+      ))}
+    </div>
+  );
 }
