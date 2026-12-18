@@ -1,8 +1,9 @@
 // "Trang xem được": một file .html tự chứa (không cần mạng, không cần cài app) để gửi qua Zalo, email…
 // Người nhận mở bằng trình duyệt trên điện thoại là xem được lịch trình. Không kèm mã đặt chỗ, ảnh vé.
-import { db, isPending, normalizeBooking, type Booking, type Stop, type Trip } from '../data/db';
+import { isPending, normalizeBooking, type Booking, type Stop, type Trip } from '../data/db';
 import { dateOfDay, dayCount, dayLabel, formatDate, formatMinutes, moneyTotals } from '../data/repo';
 import { slug } from './backup';
+import { rowsOf, whenLoaded } from '../data/store';
 import { coverOf } from './covers';
 import { directionsUrl, viewUrl } from './gmaps';
 import { formatVND, perPersonText } from './money';
@@ -103,13 +104,12 @@ ${trip.notes.trim() ? `<section class="card"><h2>📝 Ghi chú</h2><p class="not
 
 /** Tạo file .html và mở bảng Chia sẻ (hoặc tải về nếu máy không chia sẻ được file) */
 export async function shareTripPage(tripId: string, opts: { money: boolean }) {
-  const trip = await db.trips.get(tripId);
+  const s = await whenLoaded([tripId]);
+  const trip = s.trips?.get(tripId);
   if (!trip) return;
-  const [stops, bookings, expenses] = await Promise.all([
-    db.stops.where('tripId').equals(tripId).toArray(),
-    db.bookings.where('tripId').equals(tripId).toArray(),
-    opts.money ? db.expenses.where('tripId').equals(tripId).toArray() : Promise.resolve([]),
-  ]);
+  const stops = rowsOf(s, tripId, 'stops') ?? [];
+  const bookings = rowsOf(s, tripId, 'bookings') ?? [];
+  const expenses = opts.money ? (rowsOf(s, tripId, 'expenses') ?? []) : [];
   const html = buildTripHtml(
     trip,
     stops,

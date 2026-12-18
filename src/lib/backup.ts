@@ -1,6 +1,9 @@
 // Sao lưu / khôi phục / gửi chuyến đi bằng file JSON.
-import { db, normalizeBooking, type Booking, type Expense, type PackingItem, type Stop, type Trip, type Wish } from '../data/db';
+import { normalizeBooking, type Booking, type Expense, type PackingItem, type Stop, type Trip, type Wish } from '../data/db';
 import { newId } from '../data/repo';
+import { auth, firestore } from './firebase';
+import { doc, writeBatch } from 'firebase/firestore';
+import { SUBS, rowsOf, whenLoaded, type Sub } from '../data/store';
 
 const FORMAT = 'du-lich-backup';
 /** 2: thêm Muốn làm (wishes). 3: thêm Chi phí (expenses). File bản cũ vẫn nhập được. */
@@ -19,16 +22,22 @@ interface BackupFile {
 }
 
 async function collect(tripIds?: string[]): Promise<BackupFile> {
-  const trips = tripIds ? (await db.trips.bulkGet(tripIds)).filter((t): t is Trip => !!t) : await db.trips.toArray();
-  const ids = trips.map((t) => t.id);
-  const [stops, bookings, packingItems, wishes, expenses] = await Promise.all([
-    db.stops.where('tripId').anyOf(ids).toArray(),
-    db.bookings.where('tripId').anyOf(ids).toArray(),
-    db.packingItems.where('tripId').anyOf(ids).toArray(),
-    db.wishes.where('tripId').anyOf(ids).toArray(),
-    db.expenses.where('tripId').anyOf(ids).toArray(),
-  ]);
-  return { format: FORMAT, version: VERSION, exportedAt: new Date().toISOString(), trips, stops, bookings, packingItems, wishes, expenses };
+  const s = await whenLoaded(tripIds);
+  const trips = tripIds ? tripIds.map((id) => s.trips?.get(id)).filter((t): t is Trip => !!t) : [...(s.trips?.values() ?? [])];
+  // Không xuất thông tin tài khoản (ai được vào chuyến): người nhận file là chủ của bản nhập
+  const plain = trips.map(({ ownerId: _o, memberIds: _m, roles: _r, ...t }) => t as Trip);
+  const all = <K extends Sub>(sub: K) => trips.flatMap((t) => rowsOf(s, t.id, sub) ?? []);
+  return {
+    format: FORMAT,
+    version: VERSION,
+    exportedAt: new Date().toISOString(),
+    trips: plain,
+    stops: all('stops'),
+    bookings: all('bookings'),
+    packingItems: all('packingItems'),
+    wishes: all('wishes'),
+    expenses: all('expenses'),
+  };
 }
 
 export function slug(s: string) {
@@ -85,7 +94,7 @@ export interface ImportResult {
 }
 
 /**
- * Nhập file. Với chuyến đi đã có trên máy, gọi `onConflict` để hỏi:
+ * Nhập file. Với chuyến đi đã có trong tài khoản, gọi `onConflict` để hỏi:
  * 'replace' = ghi đè, 'copy' = giữ cả hai (bản nhập thành chuyến đi mới).
  */
 export async function importData(
@@ -107,11 +116,16 @@ export async function importData(
 
   const result: ImportResult = { added: 0, replaced: 0, copied: 0 };
 
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Chưa đăng nhập.');
+  const mine = await whenLoaded();
+
   for (const trip of data.trips) {
-    const existing = await db.trips.get(trip.id);
+    const existing = mine.trips?.get(trip.id);
     const choice = existing ? onConflict(existing) : 'replace';
-    const tripId = existing && choice === 'copy' ? newId() : trip.id;
-    // Bản sao thì đổi id mới, nhớ lại để nối lại liên kết điểm ↔ mục Muốn làm
+    // Chuyến chưa có trong tài khoản: luôn dùng id mới, vì id cũ có thể là chuyến của người khác
+    const tripId = existing && choice === 'replace' ? trip.id : newId();
+    // Đổi id mới thì nhớ lại để nối lại liên kết điểm ↔ mục Muốn làm, chi phí ↔ đặt chỗ
     const idMap = new Map<string, string>();
     const own = <T extends { tripId: string; id: string }>(rows: T[] = []) =>
       rows
@@ -124,28 +138,35 @@ export async function importData(
         });
     const relink = (id?: string) => (id && idMap.has(id) ? idMap.get(id) : id);
 
-    const stops = own(data.stops);
-    const wishes = own(data.wishes);
-    const bookings = own(data.bookings).map(normalizeBooking);
-    const expenses = own(data.expenses).map((e) => ({ ...e, stopId: relink(e.stopId), bookingId: relink(e.bookingId) }));
-    const linkedStops = stops.map((s) => ({ ...s, wishId: relink(s.wishId) }));
-    const linkedWishes = wishes.map((w) => ({ ...w, doneStopId: relink(w.doneStopId) }));
+    const rows: Record<Sub, { id: string; tripId: string }[]> = {
+      stops: own(data.stops).map((s) => ({ ...s, wishId: relink(s.wishId) })),
+      wishes: own(data.wishes).map((w) => ({ ...w, doneStopId: relink(w.doneStopId) })),
+      bookings: own(data.bookings).map(normalizeBooking),
+      expenses: own(data.expenses).map((e) => ({ ...e, stopId: relink(e.stopId), bookingId: relink(e.bookingId) })),
+      packingItems: own(data.packingItems),
+    };
 
-    await db.transaction('rw', [db.trips, db.stops, db.bookings, db.packingItems, db.wishes, db.expenses], async () => {
-      if (existing && choice === 'replace') {
-        await db.expenses.where('tripId').equals(trip.id).delete();
-        await db.wishes.where('tripId').equals(trip.id).delete();
-        await db.stops.where('tripId').equals(trip.id).delete();
-        await db.bookings.where('tripId').equals(trip.id).delete();
-        await db.packingItems.where('tripId').equals(trip.id).delete();
-      }
-      await db.trips.put({ ...trip, id: tripId, name: tripId === trip.id ? trip.name : `${trip.name} (bản nhập)` });
-      await db.stops.bulkPut(linkedStops);
-      await db.wishes.bulkPut(linkedWishes);
-      await db.bookings.bulkPut(bookings);
-      await db.expenses.bulkPut(expenses);
-      await db.packingItems.bulkPut(own(data.packingItems));
-    });
+    // Ghi lần lượt: thay thế thì xoá mục cũ trước, chuyến đi, rồi các mục con (tối đa 450 thao tác mỗi lô)
+    const ops: ((b: ReturnType<typeof writeBatch>) => void)[] = [];
+    if (existing && choice === 'replace') {
+      for (const sub of SUBS) for (const r of rowsOf(mine, trip.id, sub) ?? []) ops.push((b) => b.delete(doc(firestore, 'trips', trip.id, sub, r.id)));
+    }
+    const { ownerId: _o, memberIds: _m, roles: _r, ...plain } = trip;
+    const access = existing
+      ? { ownerId: existing.ownerId, memberIds: existing.memberIds, roles: existing.roles }
+      : { ownerId: uid, memberIds: [uid], roles: { [uid]: 'owner' } };
+    const name = existing && choice === 'replace' ? trip.name : existing ? `${trip.name} (bản nhập)` : trip.name;
+    ops.push((b) => b.set(doc(firestore, 'trips', tripId), { ...plain, ...access, id: tripId, name, updatedAt: Date.now() }));
+    for (const sub of SUBS) for (const r of rows[sub]) ops.push((b) => b.set(doc(firestore, 'trips', tripId, sub, r.id), r));
+    for (let i = 0; i < ops.length; i += 450) {
+      const b = writeBatch(firestore);
+      ops.slice(i, i + 450).forEach((op) => op(b));
+      // Không chờ mạng: Firestore lưu trên máy trước rồi tự gửi lên
+      b.commit().catch((e) => {
+        console.error('Không nhập được:', e);
+        alert(`Không lưu được chuyến "${trip.name}" vừa nhập. Thử lại sau.`);
+      });
+    }
 
     if (!existing) result.added++;
     else if (choice === 'replace') result.replaced++;

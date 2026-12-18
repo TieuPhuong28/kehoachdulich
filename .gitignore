@@ -4,3 +4,9 @@ dist
 *.tsbuildinfo
 .env
 .env.*
+!.env.example
+!.env.emulator
+firebase-debug.log
+*-debug.log
+.java-tmp/
+firestore-debug.log

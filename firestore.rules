@@ -1,0 +1,139 @@
+rules_version = '2';
+
+// Quy tắc bảo mật Firestore. Đây là thứ thật sự bảo vệ dữ liệu:
+// cấu hình web của Firebase nằm công khai trong app.
+//
+// trips/{tripId}: ownerId, memberIds[] (tài khoản được vào chuyến), roles{uid: 'owner'|'editor'|'viewer'}
+//   các mục con stops, bookings, packingItems, wishes, expenses, images: theo quyền của chuyến
+// invites/{code}: mã mời vào chuyến (tripId, role, createdBy, expiresAt)
+// users/{uid}: thông tin của chính người đó
+//
+// Kiểm tra: npm run test:rules (cần Java để chạy Firebase Emulator)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function tripPath(tripId) {
+      return /databases/$(database)/documents/trips/$(tripId);
+    }
+
+    /** Quyền của người đang đăng nhập trong chuyến; không thuộc chuyến thì null */
+    function roleIn(tripId) {
+      return signedIn() && exists(tripPath(tripId))
+        ? get(tripPath(tripId)).data.roles.get(uid(), null)
+        : null;
+    }
+
+    function canEdit(tripId) {
+      return roleIn(tripId) in ['owner', 'editor'];
+    }
+
+    /** Quyền trong chuyến sau khi cả lô ghi xong (lô vừa tạo chuyến vừa thêm mục con) */
+    function roleAfter(tripId) {
+      let after = getAfter(tripPath(tripId));
+      return signedIn() && after != null ? after.data.roles.get(uid(), null) : null;
+    }
+
+    /** roles và memberIds khớp nhau, quyền hợp lệ, đúng một chủ chuyến và đó là ownerId */
+    function validAccess(d) {
+      return d.memberIds is list
+        && d.roles is map
+        && d.roles.keys().toSet() == d.memberIds.toSet()
+        && d.memberIds.size() == d.memberIds.toSet().size()
+        && d.roles.values().toSet().hasOnly(['owner', 'editor', 'viewer'])
+        && d.roles.get(d.ownerId, null) == 'owner'
+        && d.roles.values().removeAll(['owner']).size() == d.roles.size() - 1;
+    }
+
+    function accessUnchanged() {
+      return request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.memberIds == resource.data.memberIds
+        && request.resource.data.roles == resource.data.roles;
+    }
+
+    function onlyChanged(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    match /users/{userId} {
+      allow read, write: if signedIn() && uid() == userId;
+    }
+
+    match /trips/{tripId} {
+      // Đọc một chuyến hoặc truy vấn where('memberIds', 'array-contains', uid)
+      allow read: if signedIn() && uid() in resource.data.memberIds;
+
+      // Tạo chuyến: người tạo là chủ và là thành viên duy nhất
+      allow create: if signedIn()
+        && request.resource.data.ownerId == uid()
+        && request.resource.data.memberIds == [uid()]
+        && request.resource.data.roles == {(uid()): 'owner'};
+
+      allow update: if signedIn() && (
+        // Sửa nội dung chuyến: chủ hoặc người được sửa, không đụng tới quyền
+        (canEdit(tripId) && accessUnchanged())
+        // Chủ chuyến đổi quyền / bỏ người khác (không đổi chủ)
+        || (roleIn(tripId) == 'owner'
+            && request.resource.data.ownerId == resource.data.ownerId
+            && onlyChanged(['memberIds', 'roles', 'updatedAt'])
+            && validAccess(request.resource.data))
+        // Thành viên (không phải chủ) tự rời chuyến
+        || (roleIn(tripId) in ['editor', 'viewer']
+            && onlyChanged(['memberIds', 'roles'])
+            && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().difference([uid()].toSet())
+            && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
+            && request.resource.data.roles.keys().toSet() == resource.data.roles.keys().toSet().difference([uid()].toSet()))
+        // Vào chuyến bằng mã mời: tự thêm mình với đúng quyền của mã
+        || (roleIn(tripId) == null && joinsWithInvite(tripId))
+      );
+
+      allow delete: if roleIn(tripId) == 'owner';
+
+      function joinsWithInvite(tripId) {
+        let code = request.resource.data.joinedWith;
+        let invitePath = /databases/$(database)/documents/invites/$(code);
+        let invite = get(invitePath).data;
+        return code is string
+          && exists(invitePath)
+          && invite.tripId == tripId
+          && invite.expiresAt > request.time
+          && onlyChanged(['memberIds', 'roles', 'joinedWith'])
+          && request.resource.data.memberIds == resource.data.memberIds.concat([uid()])
+          && request.resource.data.roles.diff(resource.data.roles).addedKeys() == [uid()].toSet()
+          && request.resource.data.roles.diff(resource.data.roles).changedKeys().size() == 0
+          && request.resource.data.roles.diff(resource.data.roles).removedKeys().size() == 0
+          && request.resource.data.roles[uid()] == invite.role;
+      }
+
+      // Các mục con của chuyến: thành viên xem được, chủ và người được sửa thì sửa được
+      match /{sub}/{docId} {
+        allow read: if sub in ['stops', 'bookings', 'packingItems', 'wishes', 'expenses', 'images']
+          && roleIn(tripId) != null;
+        // Trước lô ghi (sửa, hoặc xoá cả chuyến) hoặc sau lô ghi (tạo chuyến kèm mục con) có quyền sửa
+        allow write: if sub in ['stops', 'bookings', 'packingItems', 'wishes', 'expenses', 'images']
+          && (canEdit(tripId) || roleAfter(tripId) in ['owner', 'editor'])
+          && (request.resource == null || request.resource.data.tripId == tripId);
+      }
+    }
+
+    match /invites/{code} {
+      // Biết mã thì đọc được (để vào chuyến); không cho liệt kê tất cả mã
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if roleIn(request.resource.data.tripId) == 'owner'
+        && request.resource.data.createdBy == uid()
+        && request.resource.data.role in ['editor', 'viewer']
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && code.size() >= 8;
+      allow delete: if signedIn() && resource.data.createdBy == uid();
+    }
+  }
+}

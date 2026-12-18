@@ -20,6 +20,25 @@ npm run dev
 
 Mở địa chỉ hiện ra (thường là http://localhost:5173).
 
+Đăng nhập và dữ liệu dùng Firebase (dự án `travel-planner-294ee`). Cấu hình nằm trong file `.env`
+(chép từ `.env.example`, lấy ở Firebase Console → Project settings → Your apps → Travel Planner).
+
+Chạy thử với Firebase Emulator (tài khoản và dữ liệu giả trên máy, không đụng dữ liệu thật):
+
+```powershell
+npm run emulators:auth
+```
+
+```powershell
+npm run dev:emulator
+```
+
+Kiểm tra quy tắc bảo mật Firestore (cần Java 25 trở lên; GitHub Actions tự chạy khi đẩy code):
+
+```powershell
+npm run test:rules
+```
+
 Thử trên iPhone cùng mạng Wi-Fi: chạy `npm run dev -- --host` rồi mở địa chỉ `Network` hiện ra trên Safari.
 
 ## Đưa lên GitHub Pages

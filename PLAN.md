@@ -12,8 +12,8 @@
 | Người dùng | Bản thân và người thân; chỉ du lịch Việt Nam |
 | Thiết bị | iPhone, iPad; mở qua Safari, "Thêm vào Màn hình chính" (PWA); luôn có mạng |
 | Công nghệ | TypeScript + React (Vite); web tĩnh, **không máy chủ** |
-| Lưu dữ liệu | Trên trình duyệt (IndexedDB, thư viện Dexie). Không tài khoản |
-| Chia sẻ / đồng bộ | Xuất – nhập file JSON (từng chuyến đi hoặc toàn bộ) qua AirDrop/Zalo; nút sao lưu và lời nhắc sao lưu |
+| Lưu dữ liệu | ~~Trên trình duyệt (Dexie), không tài khoản~~ → **Firebase** (18/12/2026): đăng nhập email + mật khẩu, Firestore là nơi lưu chính (có bộ nhớ đệm trên máy). Bỏ Dexie, không chuyển dữ liệu cũ |
+| Chia sẻ / đồng bộ | Firestore tự đồng bộ giữa các máy; mời người thân vào chuyến bằng mã. Vẫn giữ xuất – nhập file JSON để sao lưu |
 | Bản đồ | Leaflet + OpenStreetMap (miễn phí, không khoá API); mỗi địa điểm có nút **"Mở trong Google Maps"** để chỉ đường |
 | Thêm địa điểm | Tìm theo tên (Nominatim, giới hạn Việt Nam) · bấm lên bản đồ · dán link Google Maps (link rút gọn: hướng dẫn mở trong Safari rồi copy địa chỉ đầy đủ) |
 | Thời gian di chuyển | OSRM công cộng; lỗi thì ước tính theo khoảng cách; sửa tay được |
@@ -69,6 +69,25 @@ Giao diện theo bản phác `giao-dien/index.html`: 3 tab Lịch trình · Đ�
 ### Giai đoạn 3 · Gợi ý địa điểm
 - Gợi ý quanh điểm đến theo sở thích (dữ liệu OpenStreetMap / danh sách tự soạn)
 - ⚠️ Nếu dùng AI (Claude API) thì cần một hàm máy chủ nhỏ để giữ khoá API bí mật (ví dụ Cloudflare Workers). Quyết định khi tới giai đoạn này.
+
+### Đăng nhập và lưu trên mây (Firebase, bắt đầu 18/12/2026)
+Quyết định: email + mật khẩu (đăng nhập bằng link email/Google bị bật sang Safari, không về app trên Màn hình chính);
+bắt buộc đăng nhập; Firestore thay hẳn Dexie, **không chuyển dữ liệu cũ**; ảnh nén lưu trong Firestore (không dùng Storage).
+
+1. **Chuẩn bị Firebase**: cài SDK, cấu hình đọc từ `.env` / biến GitHub Actions, `firestore.rules` + bài kiểm tra quy tắc trên Emulator
+2. **Đăng nhập**: màn Đăng nhập / Tạo tài khoản / Quên mật khẩu; chưa đăng nhập thì về màn đăng nhập; Cài đặt có email và Đăng xuất
+3. **Tầng dữ liệu**: viết lại `repo.ts` trên Firestore, giữ nguyên tên hàm/hook; `backup.ts`, `shareHtml.ts` đọc từ Firestore; gỡ Dexie
+4. **Mời người thân**: mã mời, quyền xem / sửa, danh sách thành viên
+5. **Hoàn thiện**: thử trên iPhone/iPad thật (hai máy cùng sửa, mất mạng), cập nhật hướng dẫn
+
+Cấu trúc Firestore:
+```
+users/{uid}              email, tên hiển thị
+trips/{tripId}           các trường của chuyến + ownerId, memberIds[], roles{uid: owner|editor|viewer}
+  stops | bookings | packingItems | wishes | expenses | images /{id}
+invites/{code}           tripId, role, createdBy, expiresAt
+```
+`trip.members` (tên để chia tiền) khác `memberIds` (tài khoản được vào chuyến).
 
 ### Sau này (khi cần)
 - Ghi chi tiêu, chia tiền

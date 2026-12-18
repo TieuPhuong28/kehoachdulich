@@ -1,4 +1,5 @@
-import Dexie, { type EntityTable } from 'dexie';
+// Kiểu dữ liệu của app. Dữ liệu lưu trên Firestore: trips/{tripId} và các mục con
+// trips/{tripId}/stops|bookings|packingItems|wishes|expenses/{id} (xem store.ts, repo.ts).
 
 /** Vị trí chính của chuyến đi: nơi ở (homestay, khách sạn) hoặc trung tâm nơi đến. */
 export interface TripPlace {
@@ -32,9 +33,17 @@ export interface Trip {
   coverPhoto?: string;
   /** Tên từng người đi, để chia tiền. Có thì số người = số tên */
   members?: string[];
+  /** Tài khoản tạo chuyến (chủ chuyến) */
+  ownerId?: string;
+  /** Các tài khoản được vào chuyến. Khác `members` (tên để chia tiền) */
+  memberIds?: string[];
+  /** Quyền của từng tài khoản trong memberIds */
+  roles?: Record<string, TripRole>;
   createdAt: number;
   updatedAt: number;
 }
+
+export type TripRole = 'owner' | 'editor' | 'viewer';
 
 /** Một điểm dừng trong lịch trình. day = 0 là ngày đầu tiên. */
 export interface Stop {
@@ -155,38 +164,3 @@ export interface Expense {
   notes?: string;
   createdAt: number;
 }
-
-class TravelDB extends Dexie {
-  trips!: EntityTable<Trip, 'id'>;
-  stops!: EntityTable<Stop, 'id'>;
-  bookings!: EntityTable<Booking, 'id'>;
-  packingItems!: EntityTable<PackingItem, 'id'>;
-  wishes!: EntityTable<Wish, 'id'>;
-  expenses!: EntityTable<Expense, 'id'>;
-
-  constructor() {
-    super('du-lich');
-    this.version(1).stores({
-      trips: 'id, startDate',
-      stops: 'id, tripId, [tripId+day]',
-      bookings: 'id, tripId',
-      packingItems: 'id, tripId',
-    });
-    this.version(2).stores({ wishes: 'id, tripId' });
-    this.version(3).stores({ expenses: 'id, tripId' });
-    this.version(4)
-      .stores({})
-      .upgrade((tx) =>
-        tx
-          .table('bookings')
-          .toCollection()
-          .modify((b: Booking) => {
-            const n = normalizeBooking(b);
-            b.title = n.title;
-            if (n.status) b.status = n.status;
-          }),
-      );
-  }
-}
-
-export const db = new TravelDB();

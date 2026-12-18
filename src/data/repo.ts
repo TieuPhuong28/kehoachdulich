@@ -1,174 +1,273 @@
 // Mọi thao tác đọc/ghi dữ liệu đi qua file này.
-// Khi chuyển sang lưu trên mây, chỉ cần viết lại các hàm ở đây.
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db, type Booking, type BookingStatus, type Expense, type ExpenseCategory, type PackingItem, type Stop, type Trip, type Wish } from './db';
+// Đọc: từ kho trong bộ nhớ (store.ts), luôn khớp với Firestore.
+// Ghi: gom thành một lô (batch) ghi vào Firestore. Firestore ghi ngay vào bộ nhớ đệm trên máy
+// và báo lại cho kho, rồi tự gửi lên mạng khi có sóng. Vì vậy các hàm ghi không chờ mạng.
+import { FirebaseError } from 'firebase/app';
+import { deleteField, doc, writeBatch, type DocumentReference } from 'firebase/firestore';
+import { auth, firestore } from '../lib/firebase';
+import type { Booking, BookingStatus, Expense, ExpenseCategory, PackingItem, Stop, Trip, Wish } from './db';
+import { findRow, getState, rowsOf, useStore, type State, type Sub, type SubRow } from './store';
 
 export const newId = () => crypto.randomUUID();
 
+// ---------- Ghi vào Firestore ----------
+
+type Op =
+  | { kind: 'set'; ref: DocumentReference; data: object }
+  | { kind: 'update'; ref: DocumentReference; data: object }
+  | { kind: 'delete'; ref: DocumentReference };
+
+const tripRef = (id: string) => doc(firestore, 'trips', id);
+const subRef = (tripId: string, sub: Sub, id: string) => doc(firestore, 'trips', tripId, sub, id);
+
+/** Trường có giá trị undefined = xoá trường đó (giống Dexie trước đây) */
+function patch(o: object): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v === undefined ? deleteField() : v]));
+}
+
+/** Một lô thay đổi, ghi cùng lúc: hoặc tất cả, hoặc không gì cả */
+class Changes {
+  ops: Op[] = [];
+  set(ref: DocumentReference, data: object) {
+    this.ops.push({ kind: 'set', ref, data });
+  }
+  update(ref: DocumentReference, data: object) {
+    this.ops.push({ kind: 'update', ref, data: patch(data) });
+  }
+  delete(ref: DocumentReference) {
+    this.ops.push({ kind: 'delete', ref });
+  }
+  setRow<K extends Sub>(sub: K, row: SubRow[K]) {
+    this.set(subRef(row.tripId, sub, row.id), row);
+  }
+  updateRow(sub: Sub, row: { id: string; tripId: string }, data: object) {
+    this.update(subRef(row.tripId, sub, row.id), data);
+  }
+  deleteRow(sub: Sub, row: { id: string; tripId: string }) {
+    this.delete(subRef(row.tripId, sub, row.id));
+  }
+  touch(tripId: string) {
+    this.update(tripRef(tripId), { updatedAt: Date.now() });
+  }
+  /** Không chờ mạng: lỗi (ví dụ chỉ có quyền xem) thì báo cho người dùng */
+  commit() {
+    // Firestore giới hạn 500 thao tác mỗi lô; các lô được gửi đúng thứ tự
+    for (let i = 0; i < this.ops.length; i += 450) {
+      const b = writeBatch(firestore);
+      for (const op of this.ops.slice(i, i + 450)) {
+        if (op.kind === 'set') b.set(op.ref, op.data);
+        else if (op.kind === 'update') b.update(op.ref, op.data);
+        else b.delete(op.ref);
+      }
+      b.commit().catch(saveFailed);
+    }
+    this.ops = [];
+  }
+}
+
+function saveFailed(e: unknown) {
+  console.error('Không lưu được:', e);
+  const code = e instanceof FirebaseError ? e.code : '';
+  alert(
+    code === 'permission-denied'
+      ? 'Không lưu được: bạn chỉ có quyền xem chuyến đi này (hoặc đã bị bỏ khỏi chuyến).'
+      : `Không lưu được thay đổi vừa rồi${code ? ` (${code})` : ''}. Thử lại sau.`,
+  );
+}
+
+/** Thứ tự tiếp theo trong một danh sách. Nhớ số vừa cấp để thêm liên tiếp nhiều mục không bị trùng. */
+const lastOrder = new Map<string, number>();
+function nextOrder(key: string, list: { order?: number }[], start = 0) {
+  const base = list.length ? Math.max(start - 1, ...list.map((o) => o.order ?? 0)) + 1 : start;
+  const prev = lastOrder.get(key);
+  const v = prev !== undefined && prev >= base ? prev + 1 : base;
+  lastOrder.set(key, v);
+  return v;
+}
+
+const rows = <K extends Sub>(tripId: string, sub: K) => rowsOf(getState(), tripId, sub) ?? [];
+
 // ---------- Đọc (tự cập nhật giao diện khi dữ liệu đổi) ----------
 
-export const useTrips = () =>
-  useLiveQuery(() => db.trips.orderBy('startDate').reverse().toArray(), []);
+/** Một dòng theo id. undefined = đang tải, null = không có */
+function useRow<K extends Sub>(sub: K, id: string | undefined): SubRow[K] | null | undefined {
+  return useStore(
+    (s) => {
+      if (!id) return null;
+      const row = findRow(sub, id, s);
+      if (row) return row;
+      return s.trips && [...s.trips.keys()].every((t) => s.data.get(t)?.[sub]) ? null : undefined;
+    },
+    [sub, id],
+  );
+}
 
-export const useTrip = (id: string | undefined) =>
-  useLiveQuery(() => (id ? db.trips.get(id) : undefined), [id]);
+/** Gom một mục con của mọi chuyến theo chuyến */
+function byTrip<K extends Sub, T>(s: State, sub: K, make: (list: SubRow[K][]) => T): Map<string, T> | undefined {
+  if (!s.trips) return undefined;
+  const map = new Map<string, T>();
+  for (const id of s.trips.keys()) {
+    const list = rowsOf(s, id, sub);
+    if (list) map.set(id, make(list));
+  }
+  return map;
+}
+
+export const useTrips = () =>
+  useStore((s) => s.trips && [...s.trips.values()].sort((a, b) => b.startDate.localeCompare(a.startDate)), []);
+
+export const useTrip = (id: string | undefined) => useStore((s) => (id ? s.trips?.get(id) : undefined), [id]);
 
 export const useStops = (tripId: string | undefined) =>
-  useLiveQuery(
-    async () => {
+  useStore(
+    (s) => {
       if (!tripId) return [];
-      const stops = await db.stops.where('tripId').equals(tripId).toArray();
-      return stops.sort((a, b) => a.day - b.day || a.order - b.order);
+      return rowsOf(s, tripId, 'stops')?.sort((a, b) => a.day - b.day || a.order - b.order);
     },
     [tripId],
   );
 
 /** Số điểm của từng chuyến đi */
-export const useStopCounts = () =>
-  useLiveQuery(async () => {
-    const counts = new Map<string, number>();
-    await db.stops.each((s) => counts.set(s.tripId, (counts.get(s.tripId) ?? 0) + 1));
-    return counts;
-  }, []);
+export const useStopCounts = () => useStore((s) => byTrip(s, 'stops', (l) => l.length), []);
 
 // ---------- Chuyến đi ----------
 
 export type TripInput = Pick<Trip, 'name' | 'destination' | 'startDate' | 'endDate' | 'notes' | 'cover' | 'place' | 'people' | 'budget' | 'coverPhoto' | 'members'>;
 
 export async function createTrip(input: TripInput): Promise<string> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Chưa đăng nhập');
   const now = Date.now();
   const id = newId();
-  await db.trips.add({ ...input, id, createdAt: now, updatedAt: now });
+  const c = new Changes();
+  c.set(tripRef(id), { ...input, id, createdAt: now, updatedAt: now, ownerId: uid, memberIds: [uid], roles: { [uid]: 'owner' } });
+  c.commit();
   return id;
 }
 
 export async function updateTrip(id: string, input: TripInput) {
-  const before = await db.trips.get(id);
-  await db.transaction('rw', db.trips, db.stops, db.expenses, async () => {
-    await db.trips.update(id, { ...input, updatedAt: Date.now() });
-    // Nếu chuyến đi ngắn lại, dồn các điểm và khoản chi của ngày bị cắt về ngày cuối.
-    const lastDay = dayCount(input.startDate, input.endDate) - 1;
-    await db.stops
-      .where('tripId')
-      .equals(id)
-      .and((s) => s.day > lastDay)
-      .modify({ day: lastDay });
-    await db.expenses
-      .where('tripId')
-      .equals(id)
-      .and((e) => e.day !== undefined && e.day > lastDay)
-      .modify({ day: lastDay });
-    // Đổi tên người đi: các khoản "ai trả" đổi theo (so theo vị trí trong danh sách)
-    const was = before?.members ?? [];
-    const now = input.members ?? [];
-    const renamed = new Map(was.map((m, i) => [m, now[i]] as const).filter(([a, b]) => b && a !== b));
-    if (renamed.size || (was.length && !now.length)) {
-      await db.expenses
-        .where('tripId')
-        .equals(id)
-        .modify((e) => {
-          if (!e.paidBy) return;
-          if (!now.length) delete e.paidBy;
-          else if (renamed.has(e.paidBy)) e.paidBy = renamed.get(e.paidBy);
-          else if (!now.includes(e.paidBy)) delete e.paidBy;
-        });
+  const before = getState().trips?.get(id);
+  const c = new Changes();
+  c.update(tripRef(id), { ...input, updatedAt: Date.now() });
+  // Nếu chuyến đi ngắn lại, dồn các điểm và khoản chi của ngày bị cắt về ngày cuối.
+  const lastDay = dayCount(input.startDate, input.endDate) - 1;
+  for (const s of rows(id, 'stops')) if (s.day > lastDay) c.updateRow('stops', s, { day: lastDay });
+  // Đổi tên người đi: các khoản "ai trả" đổi theo (so theo vị trí trong danh sách)
+  const was = before?.members ?? [];
+  const now = input.members ?? [];
+  const renamed = new Map(was.map((m, i) => [m, now[i]] as const).filter(([a, b]) => b && a !== b));
+  for (const e of rows(id, 'expenses')) {
+    const changes: Partial<Expense> = {};
+    if (e.day !== undefined && e.day > lastDay) changes.day = lastDay;
+    if (e.paidBy) {
+      if (!now.length) changes.paidBy = undefined;
+      else if (renamed.has(e.paidBy)) changes.paidBy = renamed.get(e.paidBy);
+      else if (!now.includes(e.paidBy)) changes.paidBy = undefined;
     }
-  });
+    if (Object.keys(changes).length) c.updateRow('expenses', e, changes);
+  }
+  c.commit();
 }
 
 export async function deleteTrip(id: string) {
-  await db.transaction('rw', [db.trips, db.stops, db.bookings, db.packingItems, db.wishes, db.expenses], async () => {
-    await db.expenses.where('tripId').equals(id).delete();
-    await db.wishes.where('tripId').equals(id).delete();
-    await db.stops.where('tripId').equals(id).delete();
-    await db.bookings.where('tripId').equals(id).delete();
-    await db.packingItems.where('tripId').equals(id).delete();
-    await db.trips.delete(id);
-  });
+  const c = new Changes();
+  // Xoá các mục con trước, chuyến đi sau cùng (quy tắc bảo mật cần chuyến còn tồn tại)
+  for (const sub of ['expenses', 'wishes', 'stops', 'bookings', 'packingItems'] as const) {
+    for (const r of rows(id, sub)) c.deleteRow(sub, r);
+  }
+  c.delete(tripRef(id));
+  c.commit();
 }
-
-const touchTrip = (tripId: string) => db.trips.update(tripId, { updatedAt: Date.now() });
 
 // ---------- Điểm dừng ----------
 
 export type StopInput = Omit<Stop, 'id' | 'tripId' | 'day' | 'order'>;
 
-export async function addStop(tripId: string, day: number, input: StopInput) {
-  return db.transaction('rw', db.stops, db.trips, async () => {
-    const count = await db.stops.where({ tripId, day }).count();
-    const id = newId();
-    await db.stops.add({ ...input, id, tripId, day, order: count });
-    await touchTrip(tripId);
-    return id;
+function dayStops(tripId: string, day: number, exceptId?: string) {
+  return rows(tripId, 'stops')
+    .filter((s) => s.day === day && s.id !== exceptId)
+    .sort((a, b) => a.order - b.order);
+}
+
+/** Đánh số lại các điểm trong ngày 0, 1, 2… */
+function renumber(c: Changes, list: Stop[]) {
+  list.forEach((s, order) => {
+    if (s.order !== order) c.updateRow('stops', s, { order });
   });
+}
+
+function addStopTo(c: Changes, tripId: string, day: number, input: StopInput) {
+  const id = newId();
+  const order = nextOrder(`s:${tripId}:${day}`, dayStops(tripId, day));
+  c.setRow('stops', { ...input, id, tripId, day, order });
+  c.touch(tripId);
+  return id;
+}
+
+export async function addStop(tripId: string, day: number, input: StopInput) {
+  const c = new Changes();
+  const id = addStopTo(c, tripId, day, input);
+  c.commit();
+  return id;
 }
 
 export async function updateStop(id: string, changes: Partial<StopInput>) {
-  const stop = await db.stops.get(id);
+  const stop = findRow('stops', id);
   if (!stop) return;
-  await db.stops.update(id, changes);
-  await touchTrip(stop.tripId);
+  const c = new Changes();
+  c.updateRow('stops', stop, changes);
+  c.touch(stop.tripId);
+  c.commit();
 }
 
 export async function deleteStop(id: string) {
-  const stop = await db.stops.get(id);
+  const stop = findRow('stops', id);
   if (!stop) return;
-  await db.transaction('rw', [db.stops, db.trips, db.wishes, db.expenses], async () => {
-    await db.stops.delete(id);
-    // Khoản chi vẫn giữ, chỉ bỏ gắn với điểm
-    await db.expenses.where('tripId').equals(stop.tripId).and((e) => e.stopId === id).modify({ stopId: undefined });
-    // Mục Muốn làm vẫn giữ, chỉ thành "chưa xếp ngày"
-    await db.wishes.where('tripId').equals(stop.tripId).and((w) => w.doneStopId === id).modify({ doneStopId: undefined });
-    await renumber(stop.tripId, stop.day);
-    await touchTrip(stop.tripId);
-  });
+  const c = new Changes();
+  c.deleteRow('stops', stop);
+  // Khoản chi vẫn giữ, chỉ bỏ gắn với điểm
+  for (const e of rows(stop.tripId, 'expenses')) if (e.stopId === id) c.updateRow('expenses', e, { stopId: undefined });
+  // Mục Muốn làm vẫn giữ, chỉ thành "chưa xếp ngày"
+  for (const w of rows(stop.tripId, 'wishes')) if (w.doneStopId === id) c.updateRow('wishes', w, { doneStopId: undefined });
+  renumber(c, dayStops(stop.tripId, stop.day, id));
+  c.touch(stop.tripId);
+  c.commit();
 }
 
 /** Đổi chỗ với điểm liền trước (-1) hoặc liền sau (+1) trong cùng ngày. */
 export async function moveStop(id: string, direction: -1 | 1) {
-  const stop = await db.stops.get(id);
+  const stop = findRow('stops', id);
   if (!stop) return;
-  await db.transaction('rw', db.stops, async () => {
-    const list = await dayStops(stop.tripId, stop.day);
-    const i = list.findIndex((s) => s.id === id);
-    const j = i + direction;
-    if (j < 0 || j >= list.length) return;
-    [list[i], list[j]] = [list[j], list[i]];
-    await Promise.all(list.map((s, order) => db.stops.update(s.id, { order })));
-  });
+  const list = dayStops(stop.tripId, stop.day);
+  const i = list.findIndex((s) => s.id === id);
+  const j = i + direction;
+  if (j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  const c = new Changes();
+  renumber(c, list);
+  c.commit();
 }
 
 /** Chuyển điểm sang ngày khác (thêm vào cuối ngày đó). */
 export async function moveStopToDay(id: string, day: number) {
-  const stop = await db.stops.get(id);
+  const stop = findRow('stops', id);
   if (!stop || stop.day === day) return;
-  await db.transaction('rw', db.stops, db.expenses, async () => {
-    const count = await db.stops.where({ tripId: stop.tripId, day }).count();
-    await db.stops.update(id, { day, order: count });
-    await renumber(stop.tripId, stop.day);
-    // Khoản chi ở điểm này đi theo điểm sang ngày mới
-    await db.expenses.where('tripId').equals(stop.tripId).and((e) => e.stopId === id).modify({ day });
-  });
-}
-
-async function dayStops(tripId: string, day: number) {
-  const list = await db.stops.where({ tripId, day }).toArray();
-  return list.sort((a, b) => a.order - b.order);
-}
-
-async function renumber(tripId: string, day: number) {
-  const list = await dayStops(tripId, day);
-  await Promise.all(list.map((s, order) => db.stops.update(s.id, { order })));
+  const c = new Changes();
+  const order = nextOrder(`s:${stop.tripId}:${day}`, dayStops(stop.tripId, day));
+  c.updateRow('stops', stop, { day, order });
+  renumber(c, dayStops(stop.tripId, stop.day, id));
+  // Khoản chi ở điểm này đi theo điểm sang ngày mới
+  for (const e of rows(stop.tripId, 'expenses')) if (e.stopId === id) c.updateRow('expenses', e, { day });
+  c.commit();
 }
 
 /** Lưu ý trong ngày */
 export async function setDayNote(tripId: string, day: number, text: string) {
-  const trip = await db.trips.get(tripId);
-  if (!trip) return;
-  const dayNotes = { ...trip.dayNotes };
-  if (text.trim()) dayNotes[day] = text.trim();
-  else delete dayNotes[day];
-  await db.trips.update(tripId, { dayNotes, updatedAt: Date.now() });
+  if (!getState().trips?.has(tripId)) return;
+  const c = new Changes();
+  // Chỉ ghi đúng ngày này, để hai người sửa hai ngày khác nhau không đè lên nhau
+  c.update(tripRef(tripId), { [`dayNotes.${day}`]: text.trim() || undefined, updatedAt: Date.now() });
+  c.commit();
 }
 
 /** Ngày thứ `day` của chuyến đi, 'YYYY-MM-DD' */
@@ -176,46 +275,42 @@ export const dateOfDay = (startDate: string, day: number) =>
   new Date(Date.parse(startDate + 'T00:00:00Z') + day * 86_400_000).toISOString().slice(0, 10);
 
 /** Hôm nay nếu đang trong chuyến, nếu không thì ngày của điểm đó trong lịch trình. */
-async function achievedDate(stop?: Stop): Promise<string> {
+function achievedDate(stop?: Stop): string {
   const today = todayISO();
   if (!stop) return today;
-  const trip = await db.trips.get(stop.tripId);
+  const trip = getState().trips?.get(stop.tripId);
   if (!trip || (today >= trip.startDate && today <= trip.endDate)) return today;
   return dateOfDay(trip.startDate, stop.day);
 }
 
 /** Bấm "Đã tới": ghi giờ tới, và đánh dấu luôn mục Muốn làm gắn với điểm này. */
 export async function setVisited(stopId: string, visited: boolean) {
-  const stop = await db.stops.get(stopId);
+  const stop = findRow('stops', stopId);
   if (!stop) return;
-  const doneAt = await achievedDate(stop);
-  await db.transaction('rw', db.stops, db.wishes, db.trips, async () => {
-    await db.stops.update(stopId, { visitedAt: visited ? Date.now() : undefined });
-    if (stop.wishId) {
-      const wish = await db.wishes.get(stop.wishId);
-      if (wish && visited && !wish.done) await db.wishes.update(wish.id, { done: true, doneAt, doneStopId: stopId });
-      if (wish && !visited && wish.done && wish.doneStopId === stopId) {
-        await db.wishes.update(wish.id, { done: false, doneAt: undefined, doneStopId: undefined });
-      }
-    }
-    await touchTrip(stop.tripId);
-  });
+  const doneAt = achievedDate(stop);
+  const c = new Changes();
+  c.updateRow('stops', stop, { visitedAt: visited ? Date.now() : undefined });
+  const wish = stop.wishId ? findRow('wishes', stop.wishId) : undefined;
+  if (wish && visited && !wish.done) c.updateRow('wishes', wish, { done: true, doneAt, doneStopId: stopId });
+  if (wish && !visited && wish.done && wish.doneStopId === stopId) {
+    c.updateRow('wishes', wish, { done: false, doneAt: undefined, doneStopId: undefined });
+  }
+  c.touch(stop.tripId);
+  c.commit();
 }
 
 // ---------- Muốn làm ----------
 
 export const useWishes = (tripId: string | undefined) =>
-  useLiveQuery(
-    async () => {
+  useStore(
+    (s) => {
       if (!tripId) return [];
-      const list = await db.wishes.where('tripId').equals(tripId).toArray();
-      return list.sort((a, b) => a.order - b.order);
+      return rowsOf(s, tripId, 'wishes')?.sort((a, b) => a.order - b.order);
     },
     [tripId],
   );
 
-export const useWish = (id: string | undefined) =>
-  useLiveQuery(async () => (id ? ((await db.wishes.get(id)) ?? null) : null), [id]);
+export const useWish = (id: string | undefined) => useRow('wishes', id);
 
 export interface WishStats {
   total: number;
@@ -234,109 +329,105 @@ export const wishStats = (list: Wish[]): WishStats => ({
 });
 
 /** Thống kê Muốn làm của mọi chuyến đi, cho danh sách chuyến đi */
-export const useWishStats = () =>
-  useLiveQuery(async () => {
-    const byTrip = new Map<string, Wish[]>();
-    await db.wishes.each((w) => byTrip.set(w.tripId, [...(byTrip.get(w.tripId) ?? []), w]));
-    return new Map([...byTrip].map(([id, list]) => [id, wishStats(list)]));
-  }, []);
+export const useWishStats = () => useStore((s) => byTrip(s, 'wishes', wishStats), []);
 
 export type WishInput = Omit<Wish, 'id' | 'tripId' | 'order' | 'done' | 'doneAt' | 'doneNote' | 'doneStopId'>;
 
 export async function addWish(tripId: string, input: WishInput) {
   const id = newId();
-  await db.transaction('rw', db.wishes, db.stops, db.trips, async () => {
-    const last = await db.wishes.where('tripId').equals(tripId).toArray();
-    const order = Math.max(0, ...last.map((w) => w.order)) + 1;
-    await db.wishes.add({ ...input, id, tripId, order, done: false });
-    // Lịch trình đã có điểm trùng tên thì nối luôn, không cần "Xếp"
-    if (input.kind !== 'food') await linkSameName(tripId, id, input.name);
-    await touchTrip(tripId);
-  });
+  const c = new Changes();
+  const order = nextOrder(`w:${tripId}`, rows(tripId, 'wishes'), 1);
+  c.setRow('wishes', { ...input, id, tripId, order, done: false });
+  // Lịch trình đã có điểm trùng tên thì nối luôn, không cần "Xếp"
+  if (input.kind !== 'food') linkSameName(c, tripId, id, input.name);
+  c.touch(tripId);
+  c.commit();
   return id;
 }
 
 /** Nối mục Muốn làm với điểm cùng tên (chưa nối) trong lịch trình. Trả về true nếu nối được. */
-async function linkSameName(tripId: string, wishId: string, name: string) {
+function linkSameName(c: Changes, tripId: string, wishId: string, name: string) {
   const n = name.trim().toLowerCase();
-  const stop = await db.stops
-    .where('tripId')
-    .equals(tripId)
-    .and((s) => !s.wishId && s.name.trim().toLowerCase() === n)
-    .first();
-  if (stop) await db.stops.update(stop.id, { wishId });
+  const stop = rows(tripId, 'stops').find((s) => !s.wishId && s.name.trim().toLowerCase() === n);
+  if (stop) c.updateRow('stops', stop, { wishId });
   return !!stop;
 }
 
 export async function updateWish(id: string, changes: Partial<Wish>) {
-  const wish = await db.wishes.get(id);
+  const wish = findRow('wishes', id);
   if (!wish) return;
-  await db.transaction('rw', db.wishes, db.stops, db.trips, async () => {
-    await db.wishes.update(id, changes);
-    // Đổi tên/vị trí thì cập nhật luôn điểm đã xếp vào lịch trình
-    const linked = await db.stops.where('tripId').equals(wish.tripId).and((s) => s.wishId === id).toArray();
-    const sync: Partial<Stop> = {};
-    if (changes.name) sync.name = changes.name;
-    if (changes.lat !== undefined && changes.lng !== undefined) Object.assign(sync, { lat: changes.lat, lng: changes.lng });
-    if (Object.keys(sync).length) await Promise.all(linked.map((s) => db.stops.update(s.id, sync)));
-    await touchTrip(wish.tripId);
-  });
+  const c = new Changes();
+  c.updateRow('wishes', wish, changes);
+  // Đổi tên/vị trí thì cập nhật luôn điểm đã xếp vào lịch trình
+  const sync: Partial<Stop> = {};
+  if (changes.name) sync.name = changes.name;
+  if (changes.lat !== undefined && changes.lng !== undefined) Object.assign(sync, { lat: changes.lat, lng: changes.lng });
+  if (Object.keys(sync).length) for (const s of rows(wish.tripId, 'stops')) if (s.wishId === id) c.updateRow('stops', s, sync);
+  c.touch(wish.tripId);
+  c.commit();
 }
 
 export async function deleteWish(id: string) {
-  const wish = await db.wishes.get(id);
+  const wish = findRow('wishes', id);
   if (!wish) return;
-  await db.transaction('rw', db.wishes, db.stops, async () => {
-    await db.wishes.delete(id);
-    await db.stops.where('tripId').equals(wish.tripId).and((s) => s.wishId === id).modify({ wishId: undefined });
-  });
+  const c = new Changes();
+  c.deleteRow('wishes', wish);
+  for (const s of rows(wish.tripId, 'stops')) if (s.wishId === id) c.updateRow('stops', s, { wishId: undefined });
+  c.commit();
 }
 
 /** Đánh dấu thành tựu. Điểm đến/check-in đã xếp vào lịch trình thì điểm đó thành "Đã tới". */
 export async function completeWish(id: string, info: { doneAt: string; doneNote?: string; doneStopId?: string }) {
-  const wish = await db.wishes.get(id);
+  const wish = findRow('wishes', id);
   if (!wish) return;
-  await db.transaction('rw', db.wishes, db.stops, db.trips, async () => {
-    let doneStopId = info.doneStopId;
-    if (!doneStopId && wish.kind !== 'food') {
-      doneStopId = (await db.stops.where('tripId').equals(wish.tripId).and((s) => s.wishId === id).first())?.id;
-    }
-    await db.wishes.update(id, { done: true, doneAt: info.doneAt, doneNote: info.doneNote, doneStopId });
-    if (doneStopId && wish.kind !== 'food') {
-      const stop = await db.stops.get(doneStopId);
-      if (stop && !stop.visitedAt) await db.stops.update(doneStopId, { visitedAt: Date.now() });
-    }
-    await touchTrip(wish.tripId);
-  });
+  const c = new Changes();
+  let doneStopId = info.doneStopId;
+  if (!doneStopId && wish.kind !== 'food') doneStopId = rows(wish.tripId, 'stops').find((s) => s.wishId === id)?.id;
+  c.updateRow('wishes', wish, { done: true, doneAt: info.doneAt, doneNote: info.doneNote, doneStopId });
+  if (doneStopId && wish.kind !== 'food') {
+    const stop = findRow('stops', doneStopId);
+    if (stop && !stop.visitedAt) c.updateRow('stops', stop, { visitedAt: Date.now() });
+  }
+  c.touch(wish.tripId);
+  c.commit();
 }
 
 export async function uncompleteWish(id: string) {
-  await db.wishes.update(id, { done: false, doneAt: undefined, doneNote: undefined, doneStopId: undefined });
+  const wish = findRow('wishes', id);
+  if (!wish) return;
+  const c = new Changes();
+  c.updateRow('wishes', wish, { done: false, doneAt: undefined, doneNote: undefined, doneStopId: undefined });
+  c.commit();
 }
 
 /** "Xếp" điểm đến/check-in vào một ngày: tạo điểm trong lịch trình, gắn với mục này. */
 export async function scheduleWish(id: string, day: number) {
-  const wish = await db.wishes.get(id);
+  const wish = findRow('wishes', id);
   if (!wish) return;
-  if (await linkSameName(wish.tripId, wish.id, wish.name)) return;
-  if (wish.lat === undefined || wish.lng === undefined) return;
-  await addStop(wish.tripId, day, {
-    name: wish.name,
-    lat: wish.lat,
-    lng: wish.lng,
-    address: wish.address,
-    gmapsUrl: wish.gmapsUrl,
-    wishId: wish.id,
-  });
+  const c = new Changes();
+  if (!linkSameName(c, wish.tripId, wish.id, wish.name)) {
+    if (wish.lat === undefined || wish.lng === undefined) return;
+    addStopTo(c, wish.tripId, day, {
+      name: wish.name,
+      lat: wish.lat,
+      lng: wish.lng,
+      address: wish.address,
+      gmapsUrl: wish.gmapsUrl,
+      wishId: wish.id,
+    });
+  }
+  c.commit();
 }
 
 /** Chép các mục chưa làm được sang chuyến khác. Bỏ qua mục trùng tên. */
 export async function copyUndoneWishes(fromTripId: string, toTripId: string) {
-  const from = await db.wishes.where('tripId').equals(fromTripId).toArray();
-  const existing = new Set((await db.wishes.where('tripId').equals(toTripId).toArray()).map((w) => w.name.toLowerCase()));
+  const existing = new Set(rows(toTripId, 'wishes').map((w) => w.name.toLowerCase()));
   let n = 0;
-  for (const w of from.filter((x) => !x.done).sort((a, b) => a.order - b.order)) {
+  for (const w of rows(fromTripId, 'wishes')
+    .filter((x) => !x.done)
+    .sort((a, b) => a.order - b.order)) {
     if (existing.has(w.name.toLowerCase())) continue;
+    existing.add(w.name.toLowerCase());
     const { kind, name, lat, lng, address, gmapsUrl, where, notes } = w;
     await addWish(toTripId, { kind, name, lat, lng, address, gmapsUrl, where, notes });
     n++;
@@ -348,90 +439,103 @@ export async function copyUndoneWishes(fromTripId: string, toTripId: string) {
 
 /** Sắp theo giờ; mục chưa có ngày nằm cuối. */
 export const useBookings = (tripId: string | undefined) =>
-  useLiveQuery(
-    async () => {
+  useStore(
+    (s) => {
       if (!tripId) return [];
-      const list = await db.bookings.where('tripId').equals(tripId).toArray();
-      return list.sort((a, b) => (a.datetime ?? '9999').localeCompare(b.datetime ?? '9999'));
+      return rowsOf(s, tripId, 'bookings')?.sort((a, b) => (a.datetime ?? '9999').localeCompare(b.datetime ?? '9999'));
     },
     [tripId],
   );
 
 /** undefined = đang tải, null = không có */
-export const useBooking = (id: string | undefined) =>
-  useLiveQuery(async () => (id ? ((await db.bookings.get(id)) ?? null) : null), [id]);
+export const useBooking = (id: string | undefined) => useRow('bookings', id);
 
 export type BookingInput = Omit<Booking, 'id' | 'tripId'>;
 
+/** Firestore giới hạn mỗi bản ghi 1 MB; chừa chỗ cho các trường khác */
+const MAX_IMAGE_CHARS = 900_000;
+
 export async function saveBooking(tripId: string, input: BookingInput, id?: string) {
+  if (input.image && input.image.length > MAX_IMAGE_CHARS) throw new Error('Ảnh vé quá lớn. Hãy chụp lại gọn hơn hoặc cắt bớt ảnh.');
   const bookingId = id ?? newId();
-  await db.transaction('rw', db.bookings, db.trips, async () => {
-    await db.bookings.put({ ...input, id: bookingId, tripId });
-    await touchTrip(tripId);
-  });
+  const c = new Changes();
+  c.setRow('bookings', { ...input, id: bookingId, tripId });
+  c.touch(tripId);
+  c.commit();
   return bookingId;
 }
 
 export async function setBookingStatus(id: string, status: BookingStatus) {
-  const b = await db.bookings.get(id);
+  const b = findRow('bookings', id);
   if (!b) return;
-  await db.bookings.update(id, { status });
-  await touchTrip(b.tripId);
+  const c = new Changes();
+  c.updateRow('bookings', b, { status });
+  c.touch(b.tripId);
+  c.commit();
 }
 
 /** Đặt chỗ của mọi chuyến, gom theo chuyến (cho danh sách chuyến đi) */
 export const useBookingsByTrip = () =>
-  useLiveQuery(async () => {
-    const map = new Map<string, Booking[]>();
-    // Bỏ ảnh vé cho nhẹ
-    await db.bookings.each(({ image: _image, ...b }) => map.set(b.tripId, [...(map.get(b.tripId) ?? []), b]));
-    return map;
-  }, []);
+  // Bỏ ảnh vé cho nhẹ
+  useStore((s) => byTrip(s, 'bookings', (l) => l.map(({ image: _image, ...b }) => b as Booking)), []);
 
 export async function deleteBooking(id: string) {
-  const b = await db.bookings.get(id);
+  const b = findRow('bookings', id);
   if (!b) return;
-  await db.transaction('rw', db.bookings, db.expenses, db.trips, async () => {
-    await db.bookings.delete(id);
-    await db.expenses.where('tripId').equals(b.tripId).and((e) => e.bookingId === id).delete();
-    await touchTrip(b.tripId);
-  });
+  const c = new Changes();
+  c.deleteRow('bookings', b);
+  for (const e of rows(b.tripId, 'expenses')) if (e.bookingId === id) c.deleteRow('expenses', e);
+  c.touch(b.tripId);
+  c.commit();
 }
 
 // ---------- Đồ cần mang ----------
 
 export const usePacking = (tripId: string | undefined) =>
-  useLiveQuery(
-    async () => {
+  useStore(
+    (s) => {
       if (!tripId) return [];
-      const list = await db.packingItems.where('tripId').equals(tripId).toArray();
-      return list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+      return rowsOf(s, tripId, 'packingItems')?.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     },
     [tripId],
   );
 
 /** Thêm nhiều món, bỏ qua món trùng tên đã có. Trả về số món đã thêm. */
 export async function addPackingItems(tripId: string, items: Pick<PackingItem, 'name' | 'group'>[]) {
+  const existing = rows(tripId, 'packingItems');
+  const names = new Set(existing.map((i) => i.name.trim().toLowerCase()));
+  const c = new Changes();
   let added = 0;
-  await db.transaction('rw', db.packingItems, db.trips, async () => {
-    const existing = await db.packingItems.where('tripId').equals(tripId).toArray();
-    const names = new Set(existing.map((i) => i.name.trim().toLowerCase()));
-    let order = Math.max(0, ...existing.map((i) => i.order ?? 0)) + 1;
-    for (const item of items) {
-      const name = item.name.trim();
-      if (!name || names.has(name.toLowerCase())) continue;
-      names.add(name.toLowerCase());
-      await db.packingItems.add({ id: newId(), tripId, name, group: item.group, packed: false, order: order++ });
-      added++;
-    }
-    if (added) await touchTrip(tripId);
-  });
+  for (const item of items) {
+    const name = item.name.trim();
+    if (!name || names.has(name.toLowerCase())) continue;
+    names.add(name.toLowerCase());
+    const order = nextOrder(`p:${tripId}`, existing, 1);
+    c.setRow('packingItems', { id: newId(), tripId, name, group: item.group, packed: false, order });
+    added++;
+  }
+  if (added) {
+    c.touch(tripId);
+    c.commit();
+  }
   return added;
 }
 
-export const setPacked = (id: string, packed: boolean) => db.packingItems.update(id, { packed });
+export async function setPacked(id: string, packed: boolean) {
+  const item = findRow('packingItems', id);
+  if (!item) return;
+  const c = new Changes();
+  c.updateRow('packingItems', item, { packed });
+  c.commit();
+}
 
-export const deletePackingItem = (id: string) => db.packingItems.delete(id);
+export async function deletePackingItem(id: string) {
+  const item = findRow('packingItems', id);
+  if (!item) return;
+  const c = new Changes();
+  c.deleteRow('packingItems', item);
+  c.commit();
+}
 
 // ---------- Tiện ích ngày ----------
 
@@ -477,57 +581,71 @@ export function formatDate(iso: string): string {
 
 /** Chung cả chuyến lên trước, rồi theo ngày, rồi theo lúc thêm */
 export const useExpenses = (tripId: string | undefined) =>
-  useLiveQuery(
-    async () => {
+  useStore(
+    (s) => {
       if (!tripId) return [];
-      const list = await db.expenses.where('tripId').equals(tripId).toArray();
-      return list.sort((a, b) => (a.day ?? -1) - (b.day ?? -1) || a.createdAt - b.createdAt);
+      return rowsOf(s, tripId, 'expenses')?.sort((a, b) => (a.day ?? -1) - (b.day ?? -1) || a.createdAt - b.createdAt);
     },
     [tripId],
   );
 
 /** undefined = đang tải, null = không có */
-export const useExpense = (id: string | undefined) =>
-  useLiveQuery(async () => (id ? ((await db.expenses.get(id)) ?? null) : null), [id]);
+export const useExpense = (id: string | undefined) => useRow('expenses', id);
 
 /** Khoản tiền của một đặt chỗ. undefined = đang tải, null = chưa có */
 export const useBookingExpense = (bookingId: string | undefined) =>
-  useLiveQuery(
-    async () => (bookingId ? ((await db.expenses.filter((e) => e.bookingId === bookingId).first()) ?? null) : null),
+  useStore(
+    (s) => {
+      if (!bookingId) return null;
+      const booking = findRow('bookings', bookingId, s);
+      const tripIds = booking ? [booking.tripId] : [...(s.trips?.keys() ?? [])];
+      for (const t of tripIds) {
+        const e = rowsOf(s, t, 'expenses')?.find((x) => x.bookingId === bookingId);
+        if (e) return e;
+      }
+      return s.trips && tripIds.every((t) => s.data.get(t)?.expenses) ? null : undefined;
+    },
     [bookingId],
   );
 
 export type ExpenseInput = Omit<Expense, 'id' | 'tripId' | 'createdAt'>;
 
 export async function saveExpense(tripId: string, input: ExpenseInput, id?: string) {
-  const old = id ? await db.expenses.get(id) : undefined;
+  const old = id ? findRow('expenses', id) : undefined;
   const expenseId = id ?? newId();
-  await db.transaction('rw', db.expenses, db.trips, async () => {
-    await db.expenses.put({ ...input, id: expenseId, tripId, createdAt: old?.createdAt ?? Date.now() });
-    await touchTrip(tripId);
-  });
+  const c = new Changes();
+  c.setRow('expenses', { ...input, id: expenseId, tripId, createdAt: old?.createdAt ?? Date.now() });
+  c.touch(tripId);
+  c.commit();
   return expenseId;
 }
 
 /** Ghi ai trả một khoản (dùng ở phần Chia tiền, kể cả khoản của đặt chỗ) */
 export async function setExpensePayer(id: string, paidBy: string | undefined) {
-  const e = await db.expenses.get(id);
+  const e = findRow('expenses', id);
   if (!e) return;
-  await db.expenses.update(id, { paidBy });
-  await touchTrip(e.tripId);
+  const c = new Changes();
+  c.updateRow('expenses', e, { paidBy });
+  c.touch(e.tripId);
+  c.commit();
 }
 
 export async function deleteExpense(id: string) {
-  const e = await db.expenses.get(id);
+  const e = findRow('expenses', id);
   if (!e) return;
-  await db.expenses.delete(id);
-  await touchTrip(e.tripId);
+  const c = new Changes();
+  c.deleteRow('expenses', e);
+  c.touch(e.tripId);
+  c.commit();
 }
 
 /** Đánh dấu đã trả đúng số tiền dự kiến */
 export async function payAsPlanned(id: string) {
-  const e = await db.expenses.get(id);
-  if (e?.planned !== undefined) await db.expenses.update(id, { actual: e.planned });
+  const e = findRow('expenses', id);
+  if (e?.planned === undefined) return;
+  const c = new Changes();
+  c.updateRow('expenses', e, { actual: e.planned });
+  c.commit();
 }
 
 export interface MoneyTotals {
@@ -571,25 +689,22 @@ export function moneyTotals(list: Expense[]): MoneyTotals {
 
 /** Tổng tiền từng chuyến (cho danh sách chuyến đi) */
 export const useMoneyByTrip = () =>
-  useLiveQuery(async () => {
-    const map = new Map<string, { planned: number; actual: number }>();
-    await db.expenses.each((e) => {
-      const m = map.get(e.tripId) ?? { planned: 0, actual: 0 };
-      m.planned += e.planned ?? 0;
-      m.actual += e.actual ?? 0;
-      map.set(e.tripId, m);
-    });
-    return map;
-  }, []);
+  useStore(
+    (s) =>
+      byTrip(s, 'expenses', (l) =>
+        l.reduce((m, e) => ({ planned: m.planned + (e.planned ?? 0), actual: m.actual + (e.actual ?? 0) }), { planned: 0, actual: 0 }),
+      ),
+    [],
+  );
 
 /**
  * Tiền của một đặt chỗ: tạo / sửa / xoá khoản chi gắn với nó.
  * Không nhập số nào thì xoá khoản chi.
  */
 export async function saveBookingMoney(trip: Trip, booking: Booking, planned?: number, actual?: number) {
-  const existing = await db.expenses.where('tripId').equals(trip.id).and((e) => e.bookingId === booking.id).first();
+  const existing = rows(trip.id, 'expenses').find((e) => e.bookingId === booking.id);
   if (planned === undefined && actual === undefined) {
-    if (existing) await db.expenses.delete(existing.id);
+    if (existing) await deleteExpense(existing.id);
     return;
   }
   const date = booking.datetime?.slice(0, 10);

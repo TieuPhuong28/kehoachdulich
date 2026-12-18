@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { signOut, useUser } from '../lib/auth';
 import { AiError, DEFAULT_MODEL, getAiKey, getAiModel, listModels, rankModels, setAiKey, setAiModel, testAi } from '../lib/ai';
 
 export default function Settings() {
@@ -47,6 +48,8 @@ export default function Settings() {
       </header>
 
       <div className="form">
+        <Account />
+
         <h2 className="sec">
           <span>✨ Trợ lý AI (Google Gemini, miễn phí)</span>
         </h2>
@@ -134,5 +137,35 @@ export default function Settings() {
         )}
       </div>
     </div>
+  );
+}
+
+/** Tài khoản đang đăng nhập và nút Đăng xuất */
+function Account() {
+  const user = useUser();
+  const name = user.displayName || user.email?.split('@')[0] || 'Bạn';
+  return (
+    <>
+      <h2 className="sec">
+        <span>👤 Tài khoản</span>
+      </h2>
+      <div className="card account">
+        <div className="avatar" aria-hidden>
+          {name.charAt(0).toUpperCase()}
+        </div>
+        <div className="account-text">
+          <strong>{name}</strong>
+          <span className="muted small">{user.email}</span>
+        </div>
+        <button
+          className="btn small danger"
+          onClick={() => {
+            if (confirm('Đăng xuất khỏi máy này?')) signOut();
+          }}
+        >
+          Đăng xuất
+        </button>
+      </div>
+    </>
   );
 }
