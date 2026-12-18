@@ -10,30 +10,32 @@ import {
   useExpenses,
   type MoneyTotals,
 } from "../data/repo";
-import { CATEGORIES, categoryOf, formatVND, shortVND } from "../lib/money";
+import { CATEGORIES, categoryOf, formatVND, perPersonText, shortVND } from "../lib/money";
 
-/** Thẻ tổng: kế hoạch, đã chi, còn lại / vượt */
-export function MoneySummary({ totals }: { totals: MoneyTotals }) {
+/**
+ * Thẻ tổng. Không có ngân sách: kế hoạch, đã chi, còn lại / vượt.
+ * Có ngân sách: ngân sách, đã chi, còn lại so với ngân sách; thêm dòng kế hoạch đã xếp được bao nhiêu.
+ * Đi từ 2 người: thêm tiền mỗi người.
+ */
+export function MoneySummary({ totals, budget, people }: { totals: MoneyTotals; budget?: number; people?: number }) {
   const { planned, actual } = totals;
-  const left = planned - actual;
-  const pct = planned
-    ? Math.min(100, (actual / planned) * 100)
-    : actual
-      ? 100
-      : 0;
-  const over = planned > 0 && actual > planned;
+  const target = budget || planned;
+  const left = target - actual;
+  const pct = target ? Math.min(100, (actual / target) * 100) : actual ? 100 : 0;
+  const over = target > 0 && actual > target;
+  const each = perPersonText(actual || planned || budget || 0, people);
   return (
     <div className="money-card">
       <div className="money-cols">
         <div>
-          <span>Kế hoạch</span>
-          <b>{formatVND(planned)}</b>
+          <span>{budget ? "Ngân sách" : "Kế hoạch"}</span>
+          <b>{formatVND(target)}</b>
         </div>
         <div>
           <span>Đã chi</span>
           <b>{formatVND(actual)}</b>
         </div>
-        {planned > 0 && (
+        {target > 0 && (
           <div className={over ? "over" : "left"}>
             <span>{over ? "Vượt" : "Còn lại"}</span>
             <b>{formatVND(Math.abs(left))}</b>
@@ -44,10 +46,17 @@ export function MoneySummary({ totals }: { totals: MoneyTotals }) {
         className={`bar${over ? " over" : ""}`}
         role="progressbar"
         aria-valuenow={actual}
-        aria-valuemax={planned}
+        aria-valuemax={target}
       >
         <i style={{ width: `${pct}%` }} />
       </div>
+      {budget ? (
+        <p className="small">
+          {planned > budget
+            ? `Kế hoạch ${shortVND(planned)} vượt ngân sách ${shortVND(planned - budget)}`
+            : `Đã xếp kế hoạch ${shortVND(planned)} · chưa xếp ${shortVND(budget - planned)}`}
+        </p>
+      ) : null}
       {(totals.unpaidCount > 0 || totals.extraCount > 0) && (
         <p className="small">
           {[
@@ -58,6 +67,12 @@ export function MoneySummary({ totals }: { totals: MoneyTotals }) {
           ]
             .filter(Boolean)
             .join(" · ")}
+        </p>
+      )}
+      {each && (
+        <p className="small">
+          👥 {people} người · {each}
+          {actual ? " (theo tiền đã chi)" : planned ? " (theo dự kiến)" : " (theo ngân sách)"}
         </p>
       )}
     </div>
@@ -150,6 +165,9 @@ export default function MoneyTab({
 
   return (
     <div className="tab-body">
+      {expenses.length === 0 && trip.budget ? (
+        <MoneySummary totals={totals} budget={trip.budget} people={trip.people} />
+      ) : null}
       {expenses.length === 0 ? (
         <div className="empty">
           <p>Chưa có khoản tiền nào.</p>
@@ -161,7 +179,7 @@ export default function MoneyTab({
         </div>
       ) : (
         <>
-          <MoneySummary totals={totals} />
+          <MoneySummary totals={totals} budget={trip.budget} people={trip.people} />
           <CategoryBars totals={totals} />
           {groups.map((g) => (
             <section key={g.key}>

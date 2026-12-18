@@ -20,13 +20,20 @@ export function groupDigits(n: number): string {
   return sign + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
+/** Tiền mỗi người, chỉ khi đi từ 2 người trở lên: "≈ 930k/người" */
+export function perPersonText(total: number, people?: number): string {
+  if (!people || people < 2 || total <= 0) return '';
+  return `≈ ${shortVND(total / people)}/người`;
+}
+
 /** Gọn cho chỗ hẹp: 150000 → "150k", 1500000 → "1,5tr", 2000000000 → "2 tỷ" */
 export function shortVND(n: number): string {
   const a = Math.abs(n);
   const sign = n < 0 ? '-' : '';
   const dec = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
   if (a >= 1e9) return `${sign}${dec(a / 1e9)} tỷ`;
-  if (a >= 1e6) return `${sign}${dec(a / 1e6)}tr`;
+  // Dưới 10 triệu giữ 2 chữ số lẻ để khỏi làm tròn lệch nhiều (1.950.000 → 1,95tr, không phải 2tr)
+  if (a >= 1e6) return `${sign}${a < 1e7 ? String(Math.round(a / 1e4) / 100).replace('.', ',') : dec(a / 1e6)}tr`;
   if (a >= 1e3) return `${sign}${Math.round(a / 1e3)}k`;
   return `${sign}${a}đ`;
 }

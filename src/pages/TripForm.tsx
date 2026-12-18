@@ -13,6 +13,7 @@ import {
 } from '../data/repo';
 import { COVERS, coverStyle } from '../lib/covers';
 import PlaceField from '../components/PlaceField';
+import MoneyInput from '../components/MoneyInput';
 
 export default function TripForm() {
   const { id } = useParams();
@@ -34,13 +35,15 @@ export default function TripForm() {
     notes: '',
     cover: undefined,
     place: undefined,
+    people: undefined,
+    budget: undefined,
   });
   const [error, setError] = useState<string>();
 
   useEffect(() => {
     if (trip) {
-      const { name, destination, startDate, endDate, notes, cover, place } = trip;
-      setForm({ name, destination, startDate, endDate, notes, cover, place });
+      const { name, destination, startDate, endDate, notes, cover, place, people, budget } = trip;
+      setForm({ name, destination, startDate, endDate, notes, cover, place, people, budget });
     }
   }, [trip]);
 
@@ -118,6 +121,37 @@ export default function TripForm() {
             <input type="date" value={form.endDate} min={form.startDate} onChange={set('endDate')} required />
           </label>
         </div>
+        <div className="field-group">
+          <span className="label">Số người đi</span>
+          <div className="stepper">
+            <button
+              type="button"
+              className="btn"
+              aria-label="Bớt một người"
+              disabled={(form.people ?? 1) <= 1}
+              onClick={() => setForm((f) => ({ ...f, people: Math.max(1, (f.people ?? 1) - 1) }))}
+            >
+              −
+            </button>
+            <b aria-live="polite">{form.people ?? 1} người</b>
+            <button
+              type="button"
+              className="btn"
+              aria-label="Thêm một người"
+              disabled={(form.people ?? 1) >= 50}
+              onClick={() => setForm((f) => ({ ...f, people: Math.min(50, (f.people ?? 1) + 1) }))}
+            >
+              +
+            </button>
+          </div>
+          <span className="muted small">Để tính tiền mỗi người.</span>
+        </div>
+        <MoneyInput
+          label="Ngân sách cả chuyến (không bắt buộc)"
+          value={form.budget}
+          onChange={(budget) => setForm((f) => ({ ...f, budget: budget || undefined }))}
+          hint="Số tiền định tiêu tối đa. App so với các khoản dự kiến và tiền đã chi."
+        />
         <div className="field-group">
           <span className="label">Ảnh bìa</span>
           <div className="covers">

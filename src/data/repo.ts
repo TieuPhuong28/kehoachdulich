@@ -33,7 +33,7 @@ export const useStopCounts = () =>
 
 // ---------- Chuyến đi ----------
 
-export type TripInput = Pick<Trip, 'name' | 'destination' | 'startDate' | 'endDate' | 'notes' | 'cover' | 'place'>;
+export type TripInput = Pick<Trip, 'name' | 'destination' | 'startDate' | 'endDate' | 'notes' | 'cover' | 'place' | 'people' | 'budget'>;
 
 export async function createTrip(input: TripInput): Promise<string> {
   const now = Date.now();

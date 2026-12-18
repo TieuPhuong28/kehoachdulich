@@ -24,6 +24,10 @@ export interface Trip {
   place?: TripPlace;
   /** Lưu ý trong ngày, theo số thứ tự ngày (0 = ngày đầu) */
   dayNotes?: Record<number, string>;
+  /** Số người đi (để tính tiền mỗi người). Không có = chưa nhập */
+  people?: number;
+  /** Ngân sách cả chuyến (đồng), riêng với tổng các khoản dự kiến */
+  budget?: number;
   createdAt: number;
   updatedAt: number;
 }

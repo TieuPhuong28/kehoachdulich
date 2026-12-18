@@ -688,3 +688,8 @@ button.trip-progress { cursor: pointer; }
 .past-text { display: grid; min-width: 0; }
 .past-text b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .see-all { display: block; margin: 6px auto 0; border: 0; background: none; color: var(--primary); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; padding: 8px; }
+
+/* Form chuyến đi: chọn số người */
+.stepper { display: flex; align-items: center; gap: 12px; }
+.stepper .btn { width: 44px; padding: 0; font-size: 1.3rem; }
+.stepper b { min-width: 72px; text-align: center; color: var(--text); }

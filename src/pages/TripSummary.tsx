@@ -200,7 +200,7 @@ export default function TripSummary() {
           <h2 className="sec">
             <span>Chi tiêu</span>
           </h2>
-          <MoneySummary totals={moneyTotals(expenses)} />
+          <MoneySummary totals={moneyTotals(expenses)} budget={trip.budget} people={trip.people} />
           <CategoryBars totals={moneyTotals(expenses)} />
         </>
       )}

@@ -33,7 +33,7 @@ import { isPending, type Booking, type Expense, type Stop, type Trip, type Wish 
 
 import { alertText, prepAlerts } from '../lib/prep';
 import { directionsUrl, viewUrl } from '../lib/gmaps';
-import { shortVND } from '../lib/money';
+import { perPersonText, shortVND } from '../lib/money';
 import { formatKm, useLegs, type Leg } from '../lib/travel';
 import { iconOf, range, summaryOf, useTripWeather, warningsOf, type DayWeather, type TripWeather } from '../lib/weather';
 import { NotFound } from './TripForm';
@@ -201,7 +201,9 @@ function TripProgress({
   const dayNo = dayCount(trip.startDate, today);
   const visited = stops.filter((s) => s.visitedAt).length;
   const { planned, actual } = moneyTotals(expenses);
-  const over = planned > 0 && actual > planned;
+  const target = trip.budget || planned;
+  const over = target > 0 && actual > target;
+  const each = perPersonText(actual, trip.people);
   return (
     <div className="trip-progress">
       <span className="tp-line">
@@ -215,11 +217,12 @@ function TripProgress({
         )}
       </span>
       {stops.length > 0 && <ProgressBar value={visited / stops.length} />}
-      {(planned > 0 || actual > 0) && (
+      {(target > 0 || actual > 0) && (
         <button className={`tp-money${over ? ' over' : ''}`} onClick={onMoney}>
           💰 Đã chi {shortVND(actual)}
-          {planned > 0 && ` / ${shortVND(planned)}`}
-          {over && ` · vượt ${shortVND(actual - planned)}`} ›
+          {target > 0 && ` / ${trip.budget ? 'ngân sách ' : ''}${shortVND(target)}`}
+          {over && ` · vượt ${shortVND(actual - target)}`}
+          {each && ` · ${each}`} ›
         </button>
       )}
     </div>

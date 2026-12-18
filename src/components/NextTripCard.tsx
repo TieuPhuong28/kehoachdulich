@@ -7,7 +7,7 @@ import { isPending } from '../data/db';
 import { dayCount, formatDate, moneyTotals, useBookings, useExpenses, usePacking, useStops } from '../data/repo';
 import { coverOf, coverStyle } from '../lib/covers';
 import { directionsUrl } from '../lib/gmaps';
-import { formatVND, shortVND } from '../lib/money';
+import { formatVND, perPersonText, shortVND } from '../lib/money';
 import { alertText, prepAlerts } from '../lib/prep';
 
 export default function NextTripCard({ trip, today }: { trip: Trip; today: string }) {
@@ -54,7 +54,7 @@ export default function NextTripCard({ trip, today }: { trip: Trip; today: strin
             todo={alertText(prepAlerts(trip, bookings))}
           />
         )}
-        <MoneyRow href={`${href}?tab=money`} expenses={expenses} ongoing={ongoing} dayIndex={dayIndex} />
+        <MoneyRow href={`${href}?tab=money`} expenses={expenses} ongoing={ongoing} dayIndex={dayIndex} budget={trip.budget} people={trip.people} />
         <Link to={href} className="nt-open">
           {ongoing ? 'Mở lịch trình hôm nay' : 'Mở chuyến đi'} ›
         </Link>
@@ -164,12 +164,27 @@ function TodayRow({ trip, stops }: { trip: Trip; stops: { id: string; name: stri
 }
 
 /**
- * Tiền: trước chuyến hiện dự kiến; đang đi hiện đã chi / dự kiến kèm thanh, và đã chi hôm nay.
- * Chưa có khoản nào thì mời thêm, không hiện "0đ".
+ * Tiền: trước chuyến hiện dự kiến; đang đi hiện đã chi kèm thanh, và đã chi hôm nay.
+ * Có ngân sách thì so với ngân sách, không thì so với dự kiến. Đi từ 2 người: thêm tiền mỗi người.
+ * Chưa có gì thì mời thêm, không hiện "0đ".
  */
-function MoneyRow({ href, expenses, ongoing, dayIndex }: { href: string; expenses: Expense[]; ongoing: boolean; dayIndex: number }) {
+function MoneyRow({
+  href,
+  expenses,
+  ongoing,
+  dayIndex,
+  budget,
+  people,
+}: {
+  href: string;
+  expenses: Expense[];
+  ongoing: boolean;
+  dayIndex: number;
+  budget?: number;
+  people?: number;
+}) {
   const { planned, actual } = moneyTotals(expenses);
-  if (!planned && !actual) {
+  if (!planned && !actual && !budget) {
     return (
       <Link to={href} className="nt-row">
         <span className="nt-icon" aria-hidden>
@@ -182,9 +197,12 @@ function MoneyRow({ href, expenses, ongoing, dayIndex }: { href: string; expense
       </Link>
     );
   }
+  const target = budget || planned;
   const todaySpent = ongoing ? moneyTotals(expenses.filter((e) => e.day === dayIndex)).actual : 0;
-  const over = planned > 0 && actual > planned;
-  const showSpent = ongoing || (actual > 0 && !planned);
+  const showSpent = ongoing || (actual > 0 && !planned && !budget);
+  const shown = showSpent ? actual : planned;
+  const over = target > 0 && shown > target;
+  const each = perPersonText(showSpent ? actual : planned || budget || 0, people);
   return (
     <Link to={href} className="nt-row">
       <span className="nt-icon" aria-hidden>
@@ -193,20 +211,23 @@ function MoneyRow({ href, expenses, ongoing, dayIndex }: { href: string; expense
       <span className="nt-main">
         <span className="nt-line">
           {showSpent ? (
-            <>
-              <b className={over ? 'over' : ''}>Đã chi {shortVND(actual)}</b>
-              {planned > 0 && <span className="muted">/ dự kiến {shortVND(planned)}</span>}
-            </>
+            <b className={over ? 'over' : ''}>Đã chi {shortVND(actual)}</b>
+          ) : planned ? (
+            <b className={over ? 'over' : ''}>Dự kiến {formatVND(planned)}</b>
           ) : (
-            <>
-              <b>Dự kiến {formatVND(planned)}</b>
-              {actual > 0 && <span className="muted">đã trả trước {shortVND(actual)}</span>}
-            </>
+            <b>Chưa xếp khoản nào</b>
           )}
+          {target > 0 && <span className="muted">/ {budget ? 'ngân sách' : 'dự kiến'} {shortVND(target)}</span>}
         </span>
-        {planned > 0 && <Bar value={actual / planned} over={over} />}
-        {ongoing && <span className="muted small">Hôm nay đã chi {shortVND(todaySpent)}</span>}
-        {over && <span className="nt-todo">Vượt dự kiến {shortVND(actual - planned)}</span>}
+        {target > 0 && <Bar value={shown / target} over={over} />}
+        {(ongoing || each) && (
+          <span className="muted small">{[ongoing && `Hôm nay đã chi ${shortVND(todaySpent)}`, each && `👥 ${each}`].filter(Boolean).join(' · ')}</span>
+        )}
+        {over && (
+          <span className="nt-todo">
+            {showSpent ? 'Vượt' : 'Kế hoạch vượt'} {budget ? 'ngân sách' : 'dự kiến'} {shortVND(shown - target)}
+          </span>
+        )}
       </span>
       <span className="nt-chev">›</span>
     </Link>
