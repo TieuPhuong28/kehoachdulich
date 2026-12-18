@@ -11,7 +11,8 @@ import {
   useWishes,
   type TripInput,
 } from '../data/repo';
-import { COVERS, coverStyle } from '../lib/covers';
+import { COVERS, coverOf, coverStyle } from '../lib/covers';
+import { compressImage } from '../lib/image';
 import PlaceField from '../components/PlaceField';
 import MoneyInput from '../components/MoneyInput';
 
@@ -37,13 +38,14 @@ export default function TripForm() {
     place: undefined,
     people: undefined,
     budget: undefined,
+    coverPhoto: undefined,
   });
   const [error, setError] = useState<string>();
 
   useEffect(() => {
     if (trip) {
-      const { name, destination, startDate, endDate, notes, cover, place, people, budget } = trip;
-      setForm({ name, destination, startDate, endDate, notes, cover, place, people, budget });
+      const { name, destination, startDate, endDate, notes, cover, place, people, budget, coverPhoto } = trip;
+      setForm({ name, destination, startDate, endDate, notes, cover, place, people, budget, coverPhoto });
     }
   }, [trip]);
 
@@ -154,17 +156,24 @@ export default function TripForm() {
         />
         <div className="field-group">
           <span className="label">Ảnh bìa</span>
+          <CoverPhoto
+            photo={form.coverPhoto}
+            preview={coverOf({ id: id ?? 'new', cover: form.cover, coverPhoto: form.coverPhoto })}
+            title={form.name}
+            onChange={(coverPhoto) => setForm((f) => ({ ...f, coverPhoto }))}
+          />
+          {form.coverPhoto && <span className="muted small">Hoặc bỏ ảnh để dùng bìa màu bên dưới:</span>}
           <div className="covers">
             {COVERS.map((c) => (
               <button
                 key={c.id}
                 type="button"
-                className={`cover${form.cover === c.id ? ' on' : ''}`}
+                className={`cover${form.cover === c.id && !form.coverPhoto ? ' on' : ''}`}
                 style={coverStyle(c)}
                 title={c.label}
                 aria-label={c.label}
-                aria-pressed={form.cover === c.id}
-                onClick={() => setForm((f) => ({ ...f, cover: f.cover === c.id ? undefined : c.id }))}
+                aria-pressed={form.cover === c.id && !form.coverPhoto}
+                onClick={() => setForm((f) => ({ ...f, cover: f.cover === c.id ? undefined : c.id, coverPhoto: undefined }))}
               >
                 {c.emoji}
               </button>
@@ -198,6 +207,60 @@ export function NotFound() {
           Về danh sách
         </Link>
       </div>
+    </div>
+  );
+}
+
+/** Ảnh bìa từ thư viện ảnh: nén còn cạnh dài 1000px rồi lưu vào máy cùng chuyến đi */
+function CoverPhoto({
+  photo,
+  preview,
+  title,
+  onChange,
+}: {
+  photo?: string;
+  preview: ReturnType<typeof coverOf>;
+  title: string;
+  onChange: (photo: string | undefined) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      onChange(await compressImage(file, 1000, 0.72));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="cover-photo">
+      {photo && (
+        <div className="cover-preview" style={coverStyle(preview)}>
+          <b>{title || 'Chuyến đi'}</b>
+        </div>
+      )}
+      <div className="row">
+        <label className="btn photo-btn">
+          {busy ? 'Đang xử lý ảnh…' : photo ? '📷 Đổi ảnh' : '📷 Chọn ảnh từ máy'}
+          <input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => {
+            pick(e.target.files?.[0]);
+            e.target.value = '';
+          }} />
+        </label>
+        {photo && (
+          <button type="button" className="btn" onClick={() => onChange(undefined)}>
+            Bỏ ảnh
+          </button>
+        )}
+      </div>
+      {error && <p className="error small">{error}</p>}
     </div>
   );
 }

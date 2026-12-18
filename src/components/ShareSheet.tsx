@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Trip } from '../data/db';
 import { exportData } from '../lib/backup';
+import { shareTripPage } from '../lib/shareHtml';
 
 /** Bảng "Gửi chuyến đi": nói rõ gửi gì trước khi mở bảng Chia sẻ / tải file. */
 export default function ShareSheet({ trip, onClose }: { trip: Trip; onClose: () => void }) {
@@ -13,6 +14,18 @@ export default function ShareSheet({ trip, onClose }: { trip: Trip; onClose: () 
       return false;
     }
   });
+
+  const [money, setMoney] = useState(false);
+
+  async function sendPage() {
+    setBusy(true);
+    try {
+      await shareTripPage(trip.id, { money });
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function send() {
     setBusy(true);
@@ -29,6 +42,22 @@ export default function ShareSheet({ trip, onClose }: { trip: Trip; onClose: () 
       <div className="bottom-sheet" role="dialog" aria-label="Gửi chuyến đi" onClick={(e) => e.stopPropagation()}>
         <div className="grabber" />
         <b className="center big">Gửi "{trip.name}"</b>
+
+        <section className="share-opt">
+          <b>📄 Trang xem lịch trình</b>
+          <p className="small muted">
+            Một file trang web. Người nhận bấm mở là xem được lịch trình từng ngày, có nút chỉ đường, <b>không cần cài app</b>. Không kèm mã đặt chỗ, ảnh vé.
+          </p>
+          <label className="check-line small">
+            <input type="checkbox" checked={money} onChange={(e) => setMoney(e.target.checked)} />
+            Kèm tổng chi phí dự kiến
+          </label>
+          <button className="btn primary" onClick={sendPage} disabled={busy}>
+            {busy ? '…' : canShare ? 'Gửi trang xem' : 'Tải trang về'}
+          </button>
+        </section>
+
+        <b className="share-or">📦 Hoặc gửi file để người nhận nhập vào app</b>
         <p className="small muted share-what">
           App sẽ tạo <b>một file</b> chứa toàn bộ chuyến đi này: lịch trình, Muốn làm, đặt chỗ (cả mã và ảnh vé), đồ mang và chi phí.
         </p>
@@ -41,7 +70,7 @@ export default function ShareSheet({ trip, onClose }: { trip: Trip; onClose: () 
           <button className="btn" onClick={onClose}>
             Huỷ
           </button>
-          <button className="btn primary" onClick={send} disabled={busy}>
+          <button className="btn" onClick={send} disabled={busy}>
             {busy ? '…' : canShare ? 'Gửi file' : 'Tải file về'}
           </button>
         </div>

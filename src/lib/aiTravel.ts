@@ -1,5 +1,6 @@
 // Trợ lý du lịch: lên lịch trình và gợi ý, dựa trên dữ liệu chuyến đi.
-import type { Stop, Trip, Wish, WishKind } from '../data/db';
+import type { Stop, StopKind, Trip, Wish, WishKind } from '../data/db';
+import { STOP_KINDS } from './stopKinds';
 import { dayCount, dayLabel } from '../data/repo';
 import { AiError, generateJSON, type Schema } from './ai';
 import { searchPlaces } from './geocode';
@@ -10,7 +11,8 @@ Bạn giúp một gia đình lên kế hoạch chuyến đi tự túc (thường
 Nguyên tắc:
 - Chỉ gợi ý địa điểm CÓ THẬT, đang hoạt động, dùng đúng tên phổ biến người Việt hay gọi (để tìm được trên bản đồ).
 - Mỗi điểm chỉ là MỘT địa điểm cụ thể, không viết kiểu "A hoặc B".
-- Không bịa giá vé, số điện thoại, giờ mở cửa cụ thể. Nếu cần lưu ý thì nói chung chung ("nên hỏi trước giờ mở cửa").
+- Không bịa số điện thoại, giờ mở cửa cụ thể. Nếu cần lưu ý thì nói chung chung ("nên hỏi trước giờ mở cửa").
+- Khi được hỏi giá: chỉ đưa KHOẢNG giá phổ biến mỗi người (đồng), làm tròn hàng nghìn; miễn phí thì 0. Không khẳng định giá chính xác.
 - Sắp xếp các điểm trong một ngày theo đường đi hợp lý, không chạy đi chạy lại. Tính thời gian di chuyển đường đèo, đường núi.
 - Hợp thời tiết và mùa (ví dụ trời lạnh, mùa mưa, mùa hoa).
 - Viết tiếng Việt có dấu, ngắn gọn, thân thiện.
@@ -31,6 +33,8 @@ function describeTrip({ trip, stops, wishes, weather }: TripContext): string {
     `Nơi đến: ${trip.destination || '(chưa ghi)'}`,
     trip.place && `Điểm đến chính / nơi ở: ${trip.place.name}${trip.place.address ? ` (${trip.place.address})` : ''}, toạ độ ${trip.place.lat.toFixed(4)}, ${trip.place.lng.toFixed(4)}`,
     `Thời gian: ${days} ngày, từ ${trip.startDate} đến ${trip.endDate}`,
+    `Số người đi: ${trip.people ?? 1}`,
+    trip.budget && `Ngân sách cả chuyến: khoảng ${Math.round(trip.budget / 1000)} nghìn đồng`,
   ];
   for (let d = 0; d < days; d++) {
     const list = stops.filter((s) => s.day === d);
@@ -69,6 +73,10 @@ export interface AiStop {
   foods?: string[];
   lat?: number;
   lng?: number;
+  kind?: StopKind;
+  /** Khoảng giá mỗi người (đồng), AI ước tính. 0 = miễn phí */
+  priceMin?: number;
+  priceMax?: number;
 }
 export interface AiDay {
   day: number;
@@ -105,10 +113,17 @@ const planSchema: Schema = {
                 note: { type: 'STRING', description: 'Làm gì ở đây, 1 câu' },
                 caution: { type: 'STRING', description: 'Lưu ý nếu có: đường, thời tiết, đặt trước…' },
                 foods: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Món nên ăn ở đây hoặc gần đây' },
+                kind: {
+                  type: 'STRING',
+                  enum: STOP_KINDS.map((k) => k.id),
+                  description: `Loại điểm: ${STOP_KINDS.map((k) => `${k.id} = ${k.label}`).join(', ')}`,
+                },
+                priceMin: { type: 'INTEGER', description: 'Chi phí thấp mỗi người ở đây (vé vào cửa hoặc bữa ăn), đồng. Miễn phí = 0' },
+                priceMax: { type: 'INTEGER', description: 'Chi phí cao mỗi người ở đây, đồng' },
                 lat: { type: 'NUMBER' },
                 lng: { type: 'NUMBER' },
               },
-              required: ['name', 'time', 'stayMinutes', 'note', 'lat', 'lng'],
+              required: ['name', 'time', 'stayMinutes', 'note', 'lat', 'lng', 'kind', 'priceMin', 'priceMax'],
             },
           },
         },
@@ -146,7 +161,8 @@ TUYỆT ĐỐI KHÔNG gợi ý lại các điểm đã có sau đây (kể cả 
 - Ưu tiên các mục trong "Danh sách muốn làm" CHƯA có trong lịch trình.
 - Giờ đến của điểm mới phải nằm vào khoảng trống giữa các điểm đã có trong ngày, không trùng giờ.
 - Ngày đầu tính thời gian đi tới nơi, ngày cuối chừa thời gian về.
-- Có thể gợi ý chỗ ăn trưa/tối (quán hoặc khu ăn uống có thật) như một điểm.`;
+- Có thể gợi ý chỗ ăn trưa/tối (quán hoặc khu ăn uống có thật) như một điểm.
+- Mỗi điểm: ghi loại (kind) và khoảng chi phí mỗi người (priceMin–priceMax): vé vào cửa với điểm tham quan, một bữa với chỗ ăn, một đồ uống với quán cà phê.`;
   const res = await generateJSON<{ days: AiDay[] }>(SYSTEM, prompt, planSchema);
   // AI đôi khi lặp lại điểm đã có trong lịch trình (hoặc lặp giữa các ngày): bỏ đi
   // Điểm đến chính (nơi ở) đã có dấu 🏠 trên bản đồ, không thêm thành điểm

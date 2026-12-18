@@ -28,6 +28,8 @@ export interface Trip {
   people?: number;
   /** Ngân sách cả chuyến (đồng), riêng với tổng các khoản dự kiến */
   budget?: number;
+  /** Ảnh bìa từ máy: data URL JPEG đã nén (khoảng 100 KB). Có thì dùng thay bìa màu */
+  coverPhoto?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -56,7 +58,11 @@ export interface Stop {
   visitedAt?: number;
   /** Điểm này được xếp từ một mục Muốn làm */
   wishId?: string;
+  /** Loại điểm (🍜 ☕ 🏞️…). Không có thì app đoán theo tên */
+  kind?: StopKind;
 }
+
+export type StopKind = 'food' | 'cafe' | 'nature' | 'sight' | 'culture' | 'photo' | 'shop' | 'stay' | 'other';
 
 export type BookingKind = 'flight' | 'train' | 'bus' | 'hotel' | 'other';
 

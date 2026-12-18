@@ -35,6 +35,7 @@ import { alertText, prepAlerts } from '../lib/prep';
 import { directionsUrl, viewUrl } from '../lib/gmaps';
 import { perPersonText, shortVND } from '../lib/money';
 import { formatKm, useLegs, type Leg } from '../lib/travel';
+import { STOP_KINDS, kindOfStop, stopIcon } from '../lib/stopKinds';
 import { iconOf, range, summaryOf, useTripWeather, warningsOf, type DayWeather, type TripWeather } from '../lib/weather';
 import { NotFound } from './TripForm';
 
@@ -481,7 +482,9 @@ function AllDays({
                       <span className="num" style={{ background: dayColor(d) }}>
                         {s.visitedAt ? '✓' : i + 1}
                       </span>
-                      <span className="grow ad-name">{s.name}</span>
+                      <span className="grow ad-name">
+                        {stopIcon(s)} {s.name}
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -636,6 +639,9 @@ function StopRow({
         </span>
         <span className="stop-text">
           <strong>
+            <span className="kind-ic" aria-hidden>
+              {stopIcon(stop)}
+            </span>
             {stop.name}
             {stop.wishId && (
               <span className="star" title="Có trong Muốn làm">
@@ -761,6 +767,7 @@ function StopEditSheet({
             </select>
           </label>
         </div>
+        <KindPicker stop={stop} />
         <label>
           ⚠ Lưu ý
           <textarea
@@ -823,6 +830,31 @@ function StopEditSheet({
             Xoá điểm này
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Loại điểm: chọn một; chưa chọn thì app đoán theo tên (có ghi "app đoán") */
+function KindPicker({ stop }: { stop: Stop }) {
+  const current = kindOfStop(stop);
+  return (
+    <div className="field-group">
+      <span className="label">
+        Loại điểm{!stop.kind && current !== 'other' && <span className="muted"> · app đoán theo tên</span>}
+      </span>
+      <div className="kind-chips">
+        {STOP_KINDS.map((k) => (
+          <button
+            key={k.id}
+            type="button"
+            className={`kind-chip${k.id === current ? ' on' : ''}${k.id === current && !stop.kind ? ' guessed' : ''}`}
+            aria-pressed={k.id === current}
+            onClick={() => updateStop(stop.id, { kind: k.id })}
+          >
+            {k.icon} {k.label}
+          </button>
+        ))}
       </div>
     </div>
   );

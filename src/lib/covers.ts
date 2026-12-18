@@ -5,6 +5,8 @@ export interface Cover {
   label: string;
   from: string;
   to: string;
+  /** Ảnh thật (data URL), nếu người dùng chọn */
+  photo?: string;
 }
 
 export const COVERS: Cover[] = [
@@ -20,12 +22,21 @@ export const COVERS: Cover[] = [
 ];
 
 /** Chuyến đi chưa chọn bìa thì lấy một bìa cố định theo id. */
-export function coverOf(trip: { id: string; cover?: string }): Cover {
-  const found = COVERS.find((c) => c.id === trip.cover);
-  if (found) return found;
-  let h = 0;
-  for (const ch of trip.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return COVERS[h % COVERS.length];
+export function coverOf(trip: { id: string; cover?: string; coverPhoto?: string }): Cover {
+  let base = COVERS.find((c) => c.id === trip.cover);
+  if (!base) {
+    let h = 0;
+    for (const ch of trip.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    base = COVERS[h % COVERS.length];
+  }
+  // Có ảnh thật: ẩn biểu tượng, nền là ảnh
+  return trip.coverPhoto ? { ...base, emoji: '', photo: trip.coverPhoto } : base;
 }
 
-export const coverStyle = (c: Cover) => ({ background: `linear-gradient(135deg, ${c.from}, ${c.to})` });
+/** Nền của bìa. Ảnh thật thì phủ một lớp tối nhẹ ở dưới để chữ trắng vẫn đọc được */
+export const coverStyle = (c: Cover) =>
+  c.photo
+    ? {
+        background: `linear-gradient(180deg, rgb(0 0 0 / 0%) 35%, rgb(0 0 0 / 55%)), url("${c.photo}") center / cover no-repeat, ${c.from}`,
+      }
+    : { background: `linear-gradient(135deg, ${c.from}, ${c.to})` };

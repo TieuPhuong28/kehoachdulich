@@ -31,7 +31,7 @@ async function collect(tripIds?: string[]): Promise<BackupFile> {
   return { format: FORMAT, version: VERSION, exportedAt: new Date().toISOString(), trips, stops, bookings, packingItems, wishes, expenses };
 }
 
-function slug(s: string) {
+export function slug(s: string) {
   return (
     s
       .normalize('NFD')

@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { dayColor } from '../components/MapView';
-import { addStop, dayCount, dayLabel, formatMinutes, setDayNote, useStops, useTrip, useWishes } from '../data/repo';
+import { addStop, dayCount, dayLabel, formatMinutes, saveExpense, setDayNote, useStops, useTrip, useWishes } from '../data/repo';
+import { shortVND } from '../lib/money';
+import { STOP_KINDS, kindInfo } from '../lib/stopKinds';
 import { AiError, hasAiKey } from '../lib/ai';
 import { searchPlaces, type SearchResult } from '../lib/geocode';
 import { INTERESTS, PACES, locate, planItinerary, type AiDay, type Located, type Pace } from '../lib/aiTravel';
@@ -41,6 +43,7 @@ export default function AiPlan() {
   const [plan, setPlan] = useState<AiDay[]>();
   const [rows, setRows] = useState<Row[]>([]);
   const [useNotes, setUseNotes] = useState(true);
+  const [usePrices, setUsePrices] = useState(true);
   const [saving, setSaving] = useState(false);
 
   if (trip === undefined || stops === undefined || wishes === undefined) return null;
@@ -82,7 +85,9 @@ export default function AiPlan() {
     for (const r of rows) {
       if (!r.on || !r.loc) continue;
       const s = r.stop;
-      await addStop(trip.id, r.day, {
+      const kind = STOP_KINDS_IDS.has(s.kind ?? '') ? s.kind : undefined;
+      const stopId = await addStop(trip.id, r.day, {
+        kind,
         name: s.name.trim(),
         lat: r.loc.lat,
         lng: r.loc.lng,
@@ -93,6 +98,19 @@ export default function AiPlan() {
         caution: [s.caution?.trim(), !r.loc.found && 'Vị trí do AI ước đoán, kiểm tra lại trên Google Maps.'].filter(Boolean).join(' ') || undefined,
         foods: s.foods?.filter((f) => f.trim()).length ? s.foods.filter((f) => f.trim()) : undefined,
       });
+      // Chi phí dự kiến theo giá AI ước tính: giữa khoảng × số người
+      const price = priceOf(s);
+      if (usePrices && price && price.max > 0) {
+        const people = trip.people ?? 1;
+        await saveExpense(trip.id, {
+          category: kind === 'food' || kind === 'cafe' ? 'food' : kind === 'shop' ? 'shopping' : 'ticket',
+          title: s.name.trim(),
+          planned: Math.round(((price.min + price.max) / 2) * people / 1000) * 1000,
+          day: r.day,
+          stopId,
+          notes: `AI ước tính ${priceText(price)}/người${people > 1 ? ` × ${people} người` : ''}`,
+        });
+      }
     }
     if (useNotes) {
       for (const d of plan) {
@@ -224,11 +242,18 @@ export default function AiPlan() {
                             <span className="grow">
                               <b>
                                 {r.stop.time && <span className="muted">{r.stop.time} · </span>}
+                                {r.stop.kind && STOP_KINDS_IDS.has(r.stop.kind) && `${kindInfo(r.stop.kind).icon} `}
                                 {r.stop.name}
                               </b>
                               {r.stop.note && <span className="small block">{r.stop.note}</span>}
                               {r.stop.caution && <span className="small block warn-text">⚠ {r.stop.caution}</span>}
                               {!!r.stop.foods?.length && <span className="small block food-text">🍜 {r.stop.foods.join(', ')}</span>}
+                              {priceOf(r.stop) && (
+                                <span className="small block price-text">
+                                  💰 {priceOf(r.stop)!.max === 0 ? 'Miễn phí' : `~${priceText(priceOf(r.stop)!)}/người`}
+                                  <span className="muted"> · AI ước tính</span>
+                                </span>
+                              )}
                               <span className="small block muted">
                                 {r.stop.stayMinutes ? `ở ${formatMinutes(r.stop.stayMinutes)} · ` : ''}
                                 {r.loc === undefined
@@ -268,7 +293,14 @@ export default function AiPlan() {
                   Ghi các lưu ý ngày vào "Lưu ý trong ngày"
                 </label>
               )}
-              <p className="muted small">AI có thể nhầm. Kiểm tra lại giờ mở cửa, đường đi trước khi đi.</p>
+              {rows.some((r) => (priceOf(r.stop)?.max ?? 0) > 0) && (
+                <label className="check-line">
+                  <input type="checkbox" checked={usePrices} onChange={(e) => setUsePrices(e.target.checked)} />
+                  Ghi giá ước tính vào Chi phí (khoản dự kiến{(trip.people ?? 1) > 1 ? `, × ${trip.people} người` : ''}
+                  {aiTotal(rows, trip.people) > 0 && ` ≈ ${shortVND(aiTotal(rows, trip.people))}`})
+                </label>
+              )}
+              <p className="muted small">AI có thể nhầm, giá chỉ là ước tính. Kiểm tra lại giờ mở cửa, giá vé, đường đi trước khi đi.</p>
               <button className="btn primary" onClick={save} disabled={loading || saving || !count}>
                 {loading ? 'Đang tìm vị trí trên bản đồ…' : `Thêm ${count} điểm vào lịch trình`}
               </button>
@@ -278,6 +310,30 @@ export default function AiPlan() {
       )}
     </div>
   );
+}
+
+const STOP_KINDS_IDS = new Set<string>(STOP_KINDS.map((k) => k.id));
+
+/** Khoảng giá AI trả về, đã sửa nếu ngược / âm / vô lý (trên 5 triệu một người) */
+function priceOf(s: AiDay['stops'][number]): { min: number; max: number } | undefined {
+  const a = Number(s.priceMin);
+  const b = Number(s.priceMax);
+  if (!Number.isFinite(a) && !Number.isFinite(b)) return undefined;
+  const lo = Math.max(0, Math.min(Number.isFinite(a) ? a : b, Number.isFinite(b) ? b : a));
+  const hi = Math.max(0, Number.isFinite(a) ? a : 0, Number.isFinite(b) ? b : 0);
+  if (hi > 5_000_000) return undefined;
+  return { min: lo, max: hi };
+}
+const priceText = (p: { min: number; max: number }) => (p.min === p.max || !p.min ? shortVND(p.max) : `${shortVND(p.min)}–${shortVND(p.max)}`);
+
+/** Tổng dự kiến nếu ghi giá AI cho các điểm đang chọn */
+function aiTotal(rows: Row[], people = 1) {
+  return rows
+    .filter((r) => r.on && r.loc)
+    .reduce((sum, r) => {
+      const p = priceOf(r.stop);
+      return p && p.max > 0 ? sum + Math.round(((p.min + p.max) / 2) * people / 1000) * 1000 : sum;
+    }, 0);
 }
 
 /** Tự tìm vị trí cho điểm AI gợi ý mà app không tìm thấy */

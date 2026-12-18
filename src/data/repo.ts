@@ -33,7 +33,7 @@ export const useStopCounts = () =>
 
 // ---------- Chuyến đi ----------
 
-export type TripInput = Pick<Trip, 'name' | 'destination' | 'startDate' | 'endDate' | 'notes' | 'cover' | 'place' | 'people' | 'budget'>;
+export type TripInput = Pick<Trip, 'name' | 'destination' | 'startDate' | 'endDate' | 'notes' | 'cover' | 'place' | 'people' | 'budget' | 'coverPhoto'>;
 
 export async function createTrip(input: TripInput): Promise<string> {
   const now = Date.now();
@@ -78,10 +78,12 @@ const touchTrip = (tripId: string) => db.trips.update(tripId, { updatedAt: Date.
 export type StopInput = Omit<Stop, 'id' | 'tripId' | 'day' | 'order'>;
 
 export async function addStop(tripId: string, day: number, input: StopInput) {
-  await db.transaction('rw', db.stops, db.trips, async () => {
+  return db.transaction('rw', db.stops, db.trips, async () => {
     const count = await db.stops.where({ tripId, day }).count();
-    await db.stops.add({ ...input, id: newId(), tripId, day, order: count });
+    const id = newId();
+    await db.stops.add({ ...input, id, tripId, day, order: count });
     await touchTrip(tripId);
+    return id;
   });
 }
 
