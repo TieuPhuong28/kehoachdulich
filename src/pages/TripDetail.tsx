@@ -1,4 +1,4 @@
-import { Fragment, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import MapView, { dayColor } from '../components/MapView';
 import AddStopPanel, { type AddMode } from '../components/AddStopPanel';
@@ -506,6 +506,7 @@ function StopRow({
 }) {
   // Giờ đã nằm ở cột bên trái, dòng phụ chỉ còn thời gian ở lại
   const summary = stop.stayMinutes ? `ở ${formatMinutes(stop.stayMinutes)}` : '';
+  const [editing, setEditing] = useState(false);
 
   return (
     <li className={`stop${selected ? ' selected' : ''}${stop.visitedAt ? ' visited' : ''}`}>
@@ -538,57 +539,14 @@ function StopRow({
       <a className="btn small gmaps" href={directionsUrl(stop.lat, stop.lng)} target="_blank" rel="noreferrer">
         Chỉ đường
       </a>
-      {!selected && stop.caution && <div className="tagline warn">⚠ {stop.caution}</div>}
-      {!selected && !!stop.foods?.length && <div className="tagline food">🍜 Nên ăn: {stop.foods.join(', ')}</div>}
+      {stop.caution && <div className="tagline warn">⚠ {stop.caution}</div>}
+      {!!stop.foods?.length && <div className="tagline food">🍜 Nên ăn: {stop.foods.join(', ')}</div>}
       {!selected && expenses.length > 0 && <MoneyLine expenses={expenses} started={started} onOpen={onSelect} />}
 
+      {/* Bấm vào điểm: chỉ hiện việc hay dùng khi đi; sửa chi tiết nằm trong bảng ⋯ Sửa */}
       {selected && (
-        <div className="stop-tools">
-          <div className="row">
-            <label>
-              Giờ đến
-              <input
-                type="time"
-                value={stop.time ?? ''}
-                onChange={(e) => updateStop(stop.id, { time: e.target.value || undefined })}
-              />
-            </label>
-            <label>
-              Ở lại
-              <select
-                value={stop.stayMinutes ?? ''}
-                onChange={(e) => updateStop(stop.id, { stayMinutes: Number(e.target.value) || undefined })}
-              >
-                <option value="">Chưa đặt</option>
-                {STAY_OPTIONS.map((m) => (
-                  <option key={m} value={m}>
-                    {formatMinutes(m)}
-                  </option>
-                ))}
-                {!!stop.stayMinutes && !STAY_OPTIONS.includes(stop.stayMinutes) && (
-                  <option value={stop.stayMinutes}>{formatMinutes(stop.stayMinutes)}</option>
-                )}
-              </select>
-            </label>
-          </div>
-          <label>
-            ⚠ Lưu ý
-            <textarea
-              rows={2}
-              defaultValue={stop.caution ?? ''}
-              placeholder="Đường trơn, giờ mở cửa, vé vào cửa…"
-              onBlur={(e) => updateStop(stop.id, { caution: e.target.value.trim() || undefined })}
-            />
-          </label>
-          <FoodPicker stop={stop} wishFoods={wishFoods} />
-          <label>
-            Ghi chú
-            <textarea
-              rows={2}
-              defaultValue={stop.notes ?? ''}
-              onBlur={(e) => updateStop(stop.id, { notes: e.target.value.trim() || undefined })}
-            />
-          </label>
+        <div className="stop-quick">
+          {stop.notes && <p className="stop-notes small">📝 {stop.notes}</p>}
           {stop.wishId && !stop.visitedAt && (
             <p className="wish-hint small">
               ⭐ Điểm này có trong Muốn làm.{' '}
@@ -596,9 +554,114 @@ function StopRow({
             </p>
           )}
           <StopExpenses expenses={expenses} started={started} />
-          <Link className="btn small" to={`/trip/${stop.tripId}/expense/new?mode=${stop.visitedAt ? 'spend' : 'plan'}&day=${stop.day}&stop=${stop.id}`}>
-            {expenses.length ? '💰 + Thêm khoản khác ở đây' : '💰 + Chi phí ở đây'}
-          </Link>
+          <div className="quick-actions">
+            {(started || stop.visitedAt) && (
+              <button
+                className={`btn ${stop.visitedAt ? '' : 'primary'}`}
+                onClick={() => setVisited(stop.id, !stop.visitedAt)}
+              >
+                {stop.visitedAt ? `✓ Đã tới ${clock(stop.visitedAt)} · bỏ` : '✓ Đã tới'}
+              </button>
+            )}
+            <Link className="btn" to={`/trip/${stop.tripId}/expense/new?mode=${stop.visitedAt ? 'spend' : 'plan'}&day=${stop.day}&stop=${stop.id}`}>
+              {expenses.length ? '💰 + Khoản khác' : '💰 + Chi phí'}
+            </Link>
+            <button className="btn" onClick={() => setEditing(true)}>
+              ⋯ Sửa
+            </button>
+          </div>
+        </div>
+      )}
+      {editing && (
+        <StopEditSheet
+          stop={stop}
+          index={index}
+          last={last}
+          days={days}
+          wishFoods={wishFoods}
+          onClose={() => setEditing(false)}
+        />
+      )}
+    </li>
+  );
+}
+
+/** Bảng ⋯ Sửa của một điểm: giờ, ở lại, lưu ý, món ăn, ghi chú, đổi thứ tự / ngày, xoá */
+function StopEditSheet({
+  stop,
+  index,
+  last,
+  days,
+  wishFoods,
+  onClose,
+}: {
+  stop: Stop;
+  index: number;
+  last: boolean;
+  days: number;
+  wishFoods: string[];
+  onClose: () => void;
+}) {
+  // Esc để đóng (bàn phím, iPad có bàn phím)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="bottom-sheet stop-sheet" role="dialog" aria-label={`Sửa ${stop.name}`} onClick={(e) => e.stopPropagation()}>
+        <div className="grabber" />
+        <div className="sheet-title">
+          <b>{stop.name}</b>
+          <button className="btn small primary" onClick={onClose}>
+            Xong
+          </button>
+        </div>
+        <div className="row">
+          <label>
+            Giờ đến
+            <input type="time" value={stop.time ?? ''} onChange={(e) => updateStop(stop.id, { time: e.target.value || undefined })} />
+          </label>
+          <label>
+            Ở lại
+            <select
+              value={stop.stayMinutes ?? ''}
+              onChange={(e) => updateStop(stop.id, { stayMinutes: Number(e.target.value) || undefined })}
+            >
+              <option value="">Chưa đặt</option>
+              {STAY_OPTIONS.map((m) => (
+                <option key={m} value={m}>
+                  {formatMinutes(m)}
+                </option>
+              ))}
+              {!!stop.stayMinutes && !STAY_OPTIONS.includes(stop.stayMinutes) && (
+                <option value={stop.stayMinutes}>{formatMinutes(stop.stayMinutes)}</option>
+              )}
+            </select>
+          </label>
+        </div>
+        <label>
+          ⚠ Lưu ý
+          <textarea
+            rows={2}
+            defaultValue={stop.caution ?? ''}
+            placeholder="Đường trơn, giờ mở cửa, vé vào cửa…"
+            onBlur={(e) => updateStop(stop.id, { caution: e.target.value.trim() || undefined })}
+          />
+        </label>
+        <FoodPicker stop={stop} wishFoods={wishFoods} />
+        <label>
+          Ghi chú
+          <textarea
+            rows={2}
+            defaultValue={stop.notes ?? ''}
+            onBlur={(e) => updateStop(stop.id, { notes: e.target.value.trim() || undefined })}
+          />
+        </label>
+        <div className="field-group">
+          <span className="label">Thứ tự và ngày</span>
           <div className="row wrap">
             <button className="btn small" disabled={index === 0} onClick={() => moveStop(stop.id, -1)}>
               ↑ Lên
@@ -611,7 +674,10 @@ function StopRow({
                 className="small-select"
                 value={stop.day}
                 aria-label="Chuyển sang ngày khác"
-                onChange={(e) => moveStopToDay(stop.id, Number(e.target.value))}
+                onChange={(e) => {
+                  moveStopToDay(stop.id, Number(e.target.value));
+                  onClose();
+                }}
               >
                 {Array.from({ length: days }, (_, d) => (
                   <option key={d} value={d}>
@@ -620,36 +686,26 @@ function StopRow({
                 ))}
               </select>
             )}
-            <a className="btn small" href={viewUrl(stop)} target="_blank" rel="noreferrer">
-              Google Maps
-            </a>
-            <button
-              className="btn small danger"
-              onClick={() => confirm(`Xoá "${stop.name}" khỏi lịch trình?`) && deleteStop(stop.id)}
-            >
-              Xoá
-            </button>
           </div>
-          {started || stop.visitedAt ? (
-            <div className="row">
-              <button className="btn" onClick={onSelect}>
-                Xong
-              </button>
-              <button
-                className={`btn ${stop.visitedAt ? '' : 'primary'}`}
-                onClick={() => setVisited(stop.id, !stop.visitedAt)}
-              >
-                {stop.visitedAt ? `✓ Đã tới ${clock(stop.visitedAt)} · bỏ` : '✓ Đã tới'}
-              </button>
-            </div>
-          ) : (
-            <button className="btn primary" onClick={onSelect}>
-              Xong
-            </button>
-          )}
         </div>
-      )}
-    </li>
+        <div className="row wrap">
+          <a className="btn small" href={viewUrl(stop)} target="_blank" rel="noreferrer">
+            Xem trên Google Maps
+          </a>
+          <button
+            className="btn small danger"
+            onClick={() => {
+              if (confirm(`Xoá "${stop.name}" khỏi lịch trình?`)) {
+                onClose();
+                deleteStop(stop.id);
+              }
+            }}
+          >
+            Xoá điểm này
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

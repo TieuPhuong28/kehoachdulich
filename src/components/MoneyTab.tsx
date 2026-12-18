@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
+import { kindOf } from "./BookingList";
 import type { Booking, Expense, Stop, Trip } from "../data/db";
 import {
+  saveExpense,
   dayCount,
   dayLabel,
   moneyTotals,
@@ -169,14 +171,17 @@ export default function MoneyTab({
         <MoneySummary totals={totals} budget={trip.budget} people={trip.people} />
       ) : null}
       {expenses.length === 0 ? (
-        <div className="empty">
-          <p>Chưa có khoản tiền nào.</p>
-          <p className="muted">
-            {during
-              ? 'Bấm "Vừa chi" mỗi khi trả tiền, app tự so với kế hoạch.'
-              : 'Trước chuyến đi: ghi các khoản dự kiến (xe, chỗ ở, ăn uống…). Khi đi, bấm "Đã chi" để ghi tiền thật, app tự so với kế hoạch.'}
-          </p>
-        </div>
+        <>
+          <div className="empty">
+            <p>Chưa có khoản tiền nào.</p>
+            <p className="muted">
+              {during
+                ? 'Bấm "Vừa chi" mỗi khi trả tiền, app tự so với kế hoạch.'
+                : 'Trước chuyến đi: ghi các khoản dự kiến (xe, chỗ ở, ăn uống…). Khi đi, bấm "Đã chi" để ghi tiền thật, app tự so với kế hoạch.'}
+            </p>
+          </div>
+          {!during && <QuickFill trip={trip} bookings={bookings} days={days} />}
+        </>
       ) : (
         <>
           <MoneySummary totals={totals} budget={trip.budget} people={trip.people} />
@@ -326,5 +331,88 @@ function GroupTotal({ list }: { list: Expense[] }) {
     <span className="small">
       {t.actual ? `đã chi ${shortVND(t.actual)}` : `KH ${shortVND(t.planned)}`}
     </span>
+  );
+}
+
+/** Ước tính tiền ăn mỗi người mỗi ngày (đồng). Chỉ để gợi ý, người dùng sửa sau. */
+const FOOD_PER_PERSON_DAY = 150_000;
+const TRANSPORT_KINDS = new Set(["flight", "train", "bus"]);
+
+/**
+ * Điền nhanh khi chưa có khoản nào: lấy từ Đặt chỗ, ước tính tiền ăn theo số người × số ngày,
+ * và lối tắt ghi chỗ ở / di chuyển nếu Đặt chỗ chưa có.
+ */
+function QuickFill({ trip, bookings, days }: { trip: Trip; bookings: Booking[]; days: number }) {
+  const people = trip.people ?? 1;
+  const food = FOOD_PER_PERSON_DAY * people * days;
+  const base = `/trip/${trip.id}/expense/new?mode=plan`;
+  const hasHotel = bookings.some((b) => b.kind === "hotel");
+  const hasTransport = bookings.some((b) => TRANSPORT_KINDS.has(b.kind));
+
+  return (
+    <section className="quick-fill">
+      <h2 className="sec">
+        <span>Điền nhanh</span>
+      </h2>
+      <ul className="card qf-list">
+        {bookings.map((b) => (
+          <li key={b.id}>
+            <Link to={`/trip/${trip.id}/booking/${b.id}`}>
+              <span className="qf-icon">{kindOf(b.kind).icon}</span>
+              <span className="grow">
+                <b>{b.title}</b>
+                <span className="meta">Từ Đặt chỗ · nhập giá vé / phòng</span>
+              </span>
+              <span className="qf-go">Nhập giá ›</span>
+            </Link>
+          </li>
+        ))}
+        <li>
+          <button
+            onClick={() =>
+              saveExpense(trip.id, {
+                category: "food",
+                title: "Ăn uống (ước tính)",
+                planned: food,
+                notes: `${shortVND(FOOD_PER_PERSON_DAY)}/người/ngày × ${people} người × ${days} ngày`,
+              })
+            }
+          >
+            <span className="qf-icon">🍜</span>
+            <span className="grow">
+              <b>Ăn uống ≈ {shortVND(food)}</b>
+              <span className="meta">
+                {shortVND(FOOD_PER_PERSON_DAY)}/người/ngày × {people} người × {days} ngày · sửa được sau
+              </span>
+            </span>
+            <span className="qf-go">+ Thêm</span>
+          </button>
+        </li>
+        {!hasHotel && days > 1 && (
+          <li>
+            <Link to={`${base}&cat=lodging`}>
+              <span className="qf-icon">🏨</span>
+              <span className="grow">
+                <b>Chỗ ở</b>
+                <span className="meta">{days - 1} đêm · chưa có trong Đặt chỗ</span>
+              </span>
+              <span className="qf-go">+ Thêm</span>
+            </Link>
+          </li>
+        )}
+        {!hasTransport && (
+          <li>
+            <Link to={`${base}&cat=transport`}>
+              <span className="qf-icon">🚗</span>
+              <span className="grow">
+                <b>Di chuyển</b>
+                <span className="meta">Xăng, vé xe, taxi</span>
+              </span>
+              <span className="qf-go">+ Thêm</span>
+            </Link>
+          </li>
+        )}
+      </ul>
+    </section>
   );
 }

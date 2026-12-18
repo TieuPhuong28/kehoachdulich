@@ -44,7 +44,9 @@ export default function ExpenseForm() {
       });
     } else {
       const stopId = params.get('stop') ?? '';
-      setForm({ category: stopId ? 'ticket' : 'food', title: '', day: params.get('day') ?? '', stopId, notes: '' });
+      // ?cat=lodging… từ nút điền nhanh ở tab Chi phí
+      const cat = CATEGORIES.find((c) => c.id === params.get('cat'))?.id;
+      setForm({ category: cat ?? (stopId ? 'ticket' : 'food'), title: '', day: params.get('day') ?? '', stopId, notes: '' });
     }
   }, [form, trip, expense, editing, params]);
 

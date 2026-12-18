@@ -693,3 +693,23 @@ button.trip-progress { cursor: pointer; }
 .stepper { display: flex; align-items: center; gap: 12px; }
 .stepper .btn { width: 44px; padding: 0; font-size: 1.3rem; }
 .stepper b { min-width: 72px; text-align: center; color: var(--text); }
+
+/* ---------- Lịch trình: bấm vào điểm ---------- */
+.stop-quick { width: 100%; display: grid; gap: 8px; padding: 8px 0 2px; border-top: 1px solid var(--line); }
+.stop-notes { margin: 0; color: var(--muted); }
+.quick-actions { display: flex; gap: 8px; }
+.quick-actions .btn { flex: 1; padding-left: 8px; padding-right: 8px; }
+.stop-sheet .sheet-title { display: flex; align-items: center; gap: 10px; }
+.stop-sheet .sheet-title b { flex: 1; font-size: 1.1rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Tab Chi phí trống: điền nhanh */
+.qf-list { list-style: none; margin: 0; padding: 4px 12px; display: grid; }
+.qf-list li + li { border-top: 1px solid var(--line); }
+.qf-list a, .qf-list button {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 0; border: 0; background: none;
+  color: var(--text); text-decoration: none; font: inherit; text-align: left; cursor: pointer;
+}
+.qf-list .grow { display: grid; min-width: 0; }
+.qf-list .meta { font-size: 0.78rem; color: var(--muted); }
+.qf-icon { flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--bg); display: grid; place-items: center; }
+.qf-go { flex: none; color: var(--primary); font-weight: 600; font-size: 0.88rem; }
