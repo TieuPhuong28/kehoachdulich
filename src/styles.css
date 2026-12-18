@@ -645,3 +645,46 @@ html { scrollbar-gutter: stable; }
 .today-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #f97316; vertical-align: middle; }
 .stops li.leg { flex-wrap: wrap; row-gap: 2px; }
 .stops li.leg > span { white-space: nowrap; }
+
+/* ---------- Chi tiết chuyến: tiến độ ở đầu trang ---------- */
+.trip-progress {
+  width: 100%; display: grid; gap: 6px; text-align: left; margin-bottom: 12px; padding: 10px 14px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); font: inherit;
+}
+button.trip-progress { cursor: pointer; }
+.tp-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; font-size: 0.92rem; }
+.tp-line .muted { font-size: 0.88rem; }
+.tp-chev { margin-left: auto; color: var(--muted); font-size: 1.1rem; }
+.tp-bar { display: block; height: 6px; border-radius: 99px; background: #e5e7eb; overflow: hidden; }
+.tp-bar i { display: block; height: 100%; border-radius: 99px; background: var(--primary); }
+.tp-todo { font-size: 0.84rem; color: #b45309; }
+.tp-ok { font-size: 0.84rem; color: #15803d; }
+.tp-money {
+  justify-self: start; border: 0; background: none; padding: 0; font: inherit; font-size: 0.88rem;
+  color: #1d4ed8; cursor: pointer; text-align: left;
+}
+.tp-money.over { color: #dc2626; }
+@media (min-width: 900px) {
+  .with-map > .trip-progress { grid-area: banner; }
+}
+
+/* Nút thêm điểm: viền nét đứt, ghi rõ ngày */
+.btn.add-stop { border: 1.5px dashed var(--primary); background: #f0fdfa; color: var(--primary); font-weight: 600; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+.plan-list .actions .btn.ai { padding-left: 12px; padding-right: 12px; }
+
+/* Bớt màu vàng: nút "Lưu ý trong ngày" về màu trung tính */
+.add-note { border-color: #cbd5e1; color: var(--muted); }
+
+/* Tiêu đề chuyến: dòng ngày được xuống dòng thay vì bị cắt */
+.topbar .title .small:not(.trip-place) { white-space: normal; }
+
+/* Trang chủ: lời chào, chuyến đã đi thu gọn */
+.home-title { display: grid; gap: 1px; min-width: 0; }
+.greeting { font-size: 0.85rem; color: var(--muted); }
+.past-list { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: var(--radius); overflow: hidden; }
+.past-list li + li { border-top: 1px solid var(--line); }
+.past-list a { display: flex; align-items: center; gap: 10px; padding: 8px 12px; color: var(--text); text-decoration: none; }
+.cover.mini { flex: 0 0 38px; width: 38px; height: 38px; border-radius: 10px; font-size: 1.05rem; }
+.past-text { display: grid; min-width: 0; }
+.past-text b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.see-all { display: block; margin: 6px auto 0; border: 0; background: none; color: var(--primary); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; padding: 8px; }

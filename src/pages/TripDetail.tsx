@@ -26,9 +26,11 @@ import {
   useStops,
   useTrip,
   useExpenses,
+  usePacking,
   useWishes,
 } from '../data/repo';
 import { isPending, type Booking, type Expense, type Stop, type Trip, type Wish } from '../data/db';
+
 import { alertText, prepAlerts } from '../lib/prep';
 import { directionsUrl, viewUrl } from '../lib/gmaps';
 import { shortVND } from '../lib/money';
@@ -55,6 +57,7 @@ export default function TripDetail() {
   const wishes = useWishes(id);
   const expenses = useExpenses(id);
   const bookings = useBookings(id);
+  const packing = usePacking(id);
   const [sharing, setSharing] = useState(false);
 
   // Thời tiết từng ngày, theo vị trí trung bình các điểm của ngày đó
@@ -68,7 +71,6 @@ export default function TripDetail() {
   if (trip === undefined || stops === undefined || wishes === undefined || expenses === undefined || bookings === undefined) return null;
   if (!trip) return <NotFound />;
   const ended = trip.endDate < todayISO();
-  const todo = trip.startDate > todayISO() && tab !== 'prepare' ? alertText(prepAlerts(trip, bookings)) : '';
 
   return (
     <div className={`page detail${tab === 'plan' ? ' with-map' : ''}`}>
@@ -80,7 +82,7 @@ export default function TripDetail() {
           <h1>{trip.name}</h1>
           <span className="muted small">
             {trip.destination && `${trip.destination} · `}
-            {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
+            {dateRange(trip.startDate, trip.endDate)}
           </span>
           {trip.place && (
             <a className="small trip-place" href={viewUrl(trip.place)} target="_blank" rel="noreferrer">
@@ -97,14 +99,17 @@ export default function TripDetail() {
         </Link>
       </header>
 
-      {todo && (
-        <button className="todo-banner" onClick={() => setParams({ tab: 'prepare' }, { replace: true })}>
-          <span>⚠</span>
-          <span className="grow">
-            <b>Cần chuẩn bị:</b> {todo}
-          </span>
-          <span>›</span>
-        </button>
+      {!ended && tab !== 'prepare' && packing && (
+        <TripProgress
+          trip={trip}
+          stops={stops}
+          expenses={expenses}
+          bookings={bookings}
+          packed={packing.filter((p) => p.packed).length}
+          packTotal={packing.length}
+          onPrepare={() => setParams({ tab: 'prepare' }, { replace: true })}
+          onMoney={() => setParams({ tab: 'money' }, { replace: true })}
+        />
       )}
 
       {ended && (
@@ -141,6 +146,92 @@ export default function TripDetail() {
       {tab === 'money' && <MoneyTab trip={trip} stops={stops} />}
       {sharing && <ShareSheet trip={trip} onClose={() => setSharing(false)} />}
     </div>
+  );
+}
+
+/** "01/01 – 03/01/2027"; khác năm thì ghi đủ cả hai */
+function dateRange(start: string, end: string) {
+  return start.slice(0, 4) === end.slice(0, 4) ? `${formatDate(start).slice(0, 5)} – ${formatDate(end)}` : `${formatDate(start)} – ${formatDate(end)}`;
+}
+
+/**
+ * Tiến độ chuyến ở đầu trang.
+ * Trước chuyến: còn mấy ngày + chuẩn bị bao nhiêu phần, việc còn thiếu (bấm sang tab Chuẩn bị).
+ * Đang đi: ngày mấy / tổng, bao nhiêu điểm đã tới, đã chi / dự kiến.
+ */
+function TripProgress({
+  trip,
+  stops,
+  expenses,
+  bookings,
+  packed,
+  packTotal,
+  onPrepare,
+  onMoney,
+}: {
+  trip: Trip;
+  stops: Stop[];
+  expenses: Expense[];
+  bookings: Booking[];
+  packed: number;
+  packTotal: number;
+  onPrepare: () => void;
+  onMoney: () => void;
+}) {
+  const today = todayISO();
+  if (trip.startDate > today) {
+    const daysLeft = dayCount(today, trip.startDate) - 1;
+    const booked = bookings.filter((b) => !isPending(b)).length;
+    const total = bookings.length + packTotal;
+    const done = booked + packed;
+    const todo = alertText(prepAlerts(trip, bookings));
+    return (
+      <button className="trip-progress" onClick={onPrepare}>
+        <span className="tp-line">
+          <b>{daysLeft <= 1 ? 'Ngày mai đi' : `Còn ${daysLeft} ngày`}</b>
+          <span className="muted">· Chuẩn bị {total ? `${done}/${total}` : 'chưa có gì'}</span>
+          <span className="tp-chev">›</span>
+        </span>
+        {total > 0 && <ProgressBar value={done / total} />}
+        {todo ? <span className="tp-todo">⚠ Còn: {todo}</span> : total > 0 && done === total && <span className="tp-ok">✓ Đã chuẩn bị xong</span>}
+      </button>
+    );
+  }
+  const days = dayCount(trip.startDate, trip.endDate);
+  const dayNo = dayCount(trip.startDate, today);
+  const visited = stops.filter((s) => s.visitedAt).length;
+  const { planned, actual } = moneyTotals(expenses);
+  const over = planned > 0 && actual > planned;
+  return (
+    <div className="trip-progress">
+      <span className="tp-line">
+        <b>
+          Ngày {dayNo}/{days}
+        </b>
+        {stops.length > 0 && (
+          <span className="muted">
+            · {visited}/{stops.length} điểm đã tới
+          </span>
+        )}
+      </span>
+      {stops.length > 0 && <ProgressBar value={visited / stops.length} />}
+      {(planned > 0 || actual > 0) && (
+        <button className={`tp-money${over ? ' over' : ''}`} onClick={onMoney}>
+          💰 Đã chi {shortVND(actual)}
+          {planned > 0 && ` / ${shortVND(planned)}`}
+          {over && ` · vượt ${shortVND(actual - planned)}`} ›
+        </button>
+      )}
+    </div>
+  );
+}
+
+function ProgressBar({ value }: { value: number }) {
+  const pct = Math.round(Math.min(1, Math.max(0, value)) * 100);
+  return (
+    <span className="tp-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <i style={{ width: `${pct}%` }} />
+    </span>
   );
 }
 
@@ -283,8 +374,8 @@ function PlanTab({
             </ol>
           )}
           <div className="actions">
-            <button className="btn primary grow" onClick={() => setAdding('search')}>
-              + Thêm điểm
+            <button className="btn add-stop grow" onClick={() => setAdding('search')}>
+              + Thêm điểm cho ngày {today + 1}
             </button>
             <Link to={`/trip/${trip.id}/ai-plan${dayStops.length ? `?day=${today}` : ''}`} className="btn ai">
               ✨ AI lên lịch

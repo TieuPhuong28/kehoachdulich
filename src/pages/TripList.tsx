@@ -67,7 +67,10 @@ export default function TripList() {
   return (
     <div className="page home">
       <header className="topbar">
-        <h1 className="grow">Chuyến đi của mình</h1>
+        <div className="grow home-title">
+          <span className="greeting">{greeting()}</span>
+          <h1>Chuyến đi của mình</h1>
+        </div>
         <details className="menu" ref={menuRef}>
           <summary className="btn small" aria-label="Thêm lựa chọn">
             ⋯
@@ -114,7 +117,7 @@ export default function TripList() {
         <>
           {next && <NextTripCard key={next.id} trip={next} today={today} />}
           <TripSection title="Sắp tới" trips={otherUpcoming} counts={counts} wishStats={wishStats} money={money} bookings={bookings} today={today} />
-          <TripSection title="Đã đi" trips={past} counts={counts} wishStats={wishStats} money={money} today={today} />
+          <PastTrips trips={past} wishStats={wishStats} counts={counts} />
         </>
       )}
 
@@ -122,6 +125,59 @@ export default function TripList() {
         + Chuyến đi mới
       </Link>
     </div>
+  );
+}
+
+/** Lời chào theo giờ Việt Nam */
+function greeting() {
+  const h = Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' }));
+  if (h >= 4 && h < 11) return 'Chào buổi sáng ☀️';
+  if (h >= 11 && h < 13) return 'Chào buổi trưa 🌤️';
+  if (h >= 13 && h < 18) return 'Chào buổi chiều ⛅';
+  return 'Chào buổi tối 🌙';
+}
+
+const PAST_SHOWN = 3;
+
+/** Chuyến đã đi: mỗi chuyến một dòng nhỏ, mặc định 3 chuyến gần nhất */
+function PastTrips({ trips, wishStats, counts }: { trips: Trip[]; wishStats?: Map<string, WishStats>; counts?: Map<string, number> }) {
+  const [all, setAll] = useState(false);
+  if (!trips.length) return null;
+  const sorted = [...trips].sort((a, b) => b.startDate.localeCompare(a.startDate));
+  const shown = all ? sorted : sorted.slice(0, PAST_SHOWN);
+  return (
+    <section>
+      <h2 className="section-label">Đã đi · {trips.length} chuyến</h2>
+      <ul className="past-list">
+        {shown.map((t) => {
+          const cover = coverOf(t);
+          const ws = wishStats?.get(t.id);
+          const stops = counts?.get(t.id) ?? 0;
+          return (
+            <li key={t.id}>
+              <Link to={`/trip/${t.id}/summary`}>
+                <span className="cover mini" style={coverStyle(cover)} aria-hidden>
+                  {cover.emoji}
+                </span>
+                <span className="grow past-text">
+                  <b>{t.name}</b>
+                  <span className="muted small">
+                    {formatDate(t.startDate).slice(0, 5)} – {formatDate(t.endDate)}
+                    {ws && ws.total > 0 ? ` · 🏆 ${ws.done}/${ws.total}` : stops ? ` · ${stops} điểm` : ''}
+                  </span>
+                </span>
+                <span className="muted">›</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {sorted.length > PAST_SHOWN && (
+        <button className="see-all" onClick={() => setAll((v) => !v)}>
+          {all ? 'Thu gọn' : `Xem tất cả ${sorted.length} chuyến`}
+        </button>
+      )}
+    </section>
   );
 }
 
