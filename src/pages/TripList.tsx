@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Booking, Trip } from '../data/db';
 import { dayCount, formatDate, todayISO, useBookingsByTrip, useMoneyByTrip, useStopCounts, useTrips, useWishStats, type WishStats } from '../data/repo';
@@ -6,6 +6,7 @@ import { shortVND } from '../lib/money';
 import { coverOf, coverStyle } from '../lib/covers';
 import { exportData, importData, lastBackupAt } from '../lib/backup';
 import { alertText, prepAlerts } from '../lib/prep';
+import NextTripCard from '../components/NextTripCard';
 
 const BACKUP_REMIND_DAYS = 14;
 
@@ -17,6 +18,22 @@ export default function TripList() {
   const bookings = useBookingsByTrip();
   const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string>();
+  const menuRef = useRef<HTMLDetailsElement>(null);
+
+  // Menu ⋯: bấm ra ngoài hoặc nhấn Esc thì đóng
+  useEffect(() => {
+    const close = (e: Event) => {
+      const menu = menuRef.current;
+      if (!menu?.open) return;
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menu.contains(e.target as Node)) menu.open = false;
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, []);
 
   const last = lastBackupAt();
   const needBackup =
@@ -26,6 +43,10 @@ export default function TripList() {
   // Sắp tới: gần nhất lên đầu. Đã đi: mới nhất lên đầu.
   const upcoming = (trips ?? []).filter((t) => t.endDate >= today).sort((a, b) => a.startDate.localeCompare(b.startDate));
   const past = (trips ?? []).filter((t) => t.endDate < today);
+  // Thẻ lớn: chuyến đang đi, không có thì chuyến gần nhất sắp tới
+  const next = upcoming[0];
+  const otherUpcoming = upcoming.slice(1);
+  const closeMenu = () => menuRef.current?.removeAttribute('open');
 
   async function onImport(file: File | undefined) {
     if (!file) return;
@@ -44,24 +65,36 @@ export default function TripList() {
   }
 
   return (
-    <div className="page">
+    <div className="page home">
       <header className="topbar">
         <h1 className="grow">Chuyến đi của mình</h1>
-        <Link to="/settings" className="btn small" aria-label="Cài đặt">
-          ⚙️ Cài đặt
-        </Link>
+        <details className="menu" ref={menuRef}>
+          <summary className="btn small" aria-label="Thêm lựa chọn">
+            ⋯
+          </summary>
+          <div className="menu-list">
+            <button onClick={() => (closeMenu(), fileRef.current?.click())}>📥 Nhập file</button>
+            {!!trips?.length && <button onClick={() => (closeMenu(), exportData())}>💾 Sao lưu tất cả</button>}
+            <Link to="/settings">⚙️ Cài đặt</Link>
+          </div>
+        </details>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={(e) => onImport(e.target.files?.[0])}
+        />
       </header>
 
       {needBackup && (
-        <div className="notice">
-          {last
-            ? `Lần sao lưu gần nhất: ${new Date(last).toLocaleDateString('vi-VN')}.`
-            : 'Bạn chưa sao lưu lần nào.'}{' '}
-          Dữ liệu chỉ nằm trên máy này, nên sao lưu thường xuyên.
-          <button className="btn small" onClick={() => exportData()}>
-            Sao lưu ngay
-          </button>
-        </div>
+        <button className="backup-line" onClick={() => exportData()}>
+          <span>💾</span>
+          <span className="grow">
+            {last ? `Sao lưu lần cuối ${new Date(last).toLocaleDateString('vi-VN')}` : 'Chưa sao lưu lần nào'} · dữ liệu chỉ nằm trên máy này
+          </span>
+          <b>Sao lưu</b>
+        </button>
       )}
       {message && (
         <div className="notice info" onClick={() => setMessage(undefined)}>
@@ -73,34 +106,21 @@ export default function TripList() {
         <div className="empty">
           <p>Chưa có chuyến đi nào.</p>
           <p className="muted">Tạo chuyến đi đầu tiên, hoặc nhập file người thân gửi cho bạn.</p>
+          <button className="btn" onClick={() => fileRef.current?.click()}>
+            📥 Nhập file người thân gửi
+          </button>
         </div>
       ) : (
         <>
-          <TripSection title="Sắp tới" trips={upcoming} counts={counts} wishStats={wishStats} money={money} bookings={bookings} today={today} />
+          {next && <NextTripCard key={next.id} trip={next} today={today} />}
+          <TripSection title="Sắp tới" trips={otherUpcoming} counts={counts} wishStats={wishStats} money={money} bookings={bookings} today={today} />
           <TripSection title="Đã đi" trips={past} counts={counts} wishStats={wishStats} money={money} today={today} />
         </>
       )}
 
-      <div className="actions">
-        <Link to="/trip/new" className="btn primary">
-          + Chuyến đi mới
-        </Link>
-        <button className="btn" onClick={() => fileRef.current?.click()}>
-          Nhập file
-        </button>
-        {!!trips?.length && (
-          <button className="btn" onClick={() => exportData()}>
-            Sao lưu tất cả
-          </button>
-        )}
-        <input
-          ref={fileRef}
-          type="file"
-          accept="application/json,.json"
-          hidden
-          onChange={(e) => onImport(e.target.files?.[0])}
-        />
-      </div>
+      <Link to="/trip/new" className="fab">
+        + Chuyến đi mới
+      </Link>
     </div>
   );
 }
