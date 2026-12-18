@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { Timestamp, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
 
@@ -108,6 +108,30 @@ describe('mục con của chuyến (điểm, đặt chỗ, chi phí…)', () => 
     await assertSucceeds(deleteDoc(doc(as('an'), 'trips/t1/stops/s1')));
     await assertFails(setDoc(doc(as('chi'), 'trips/t1/expenses/e2'), { tripId: 't1', title: 'Xe' }));
     await assertFails(setDoc(doc(as('dung'), 'trips/t1/expenses/e3'), { tripId: 't1', title: 'Xe' }));
+  });
+
+  it('tạo chuyến kèm mục con trong cùng một lô (nhập file)', async () => {
+    const db = as('dung');
+    const b = writeBatch(db);
+    b.set(doc(db, 'trips/t9'), { name: 'Nhập', ownerId: 'dung', memberIds: ['dung'], roles: { dung: 'owner' } });
+    b.set(doc(db, 'trips/t9/stops/a'), { tripId: 't9', name: 'A' });
+    await assertSucceeds(b.commit());
+    // Không dùng lô để chen mục con vào chuyến của người khác
+    const b2 = writeBatch(db);
+    b2.set(doc(db, 'trips/t1/stops/x'), { tripId: 't1', name: 'X' });
+    await assertFails(b2.commit());
+  });
+
+  it('xoá chuyến kèm mọi mục con trong cùng một lô; người được sửa thì không', async () => {
+    const del = (u: string) => {
+      const db = as(u);
+      const b = writeBatch(db);
+      b.delete(doc(db, 'trips/t1/stops/s1'));
+      b.delete(doc(db, 'trips/t1'));
+      return b.commit();
+    };
+    await assertFails(del('binh'));
+    await assertSucceeds(del('an'));
   });
 
   it('tripId phải khớp chuyến; tên mục con lạ bị từ chối', async () => {

@@ -4,12 +4,11 @@ import type { Booking, Trip } from '../data/db';
 import { dayCount, formatDate, todayISO, useBookingsByTrip, useMoneyByTrip, useStopCounts, useTrips, useWishStats, type WishStats } from '../data/repo';
 import { shortVND } from '../lib/money';
 import { coverOf, coverStyle } from '../lib/covers';
-import { exportData, importData, lastBackupAt } from '../lib/backup';
+import { exportData, importData } from '../lib/backup';
 import { alertText, prepAlerts } from '../lib/prep';
 import NextTripCard from '../components/NextTripCard';
 import { createSampleTrip } from '../lib/sampleTrip';
 
-const BACKUP_REMIND_DAYS = 14;
 
 export default function TripList() {
   const trips = useTrips();
@@ -36,9 +35,6 @@ export default function TripList() {
     };
   }, []);
 
-  const last = lastBackupAt();
-  const needBackup =
-    !!trips?.length && (!last || Date.now() - last > BACKUP_REMIND_DAYS * 86_400_000);
 
   const today = todayISO();
   // Sắp tới: gần nhất lên đầu. Đã đi: mới nhất lên đầu.
@@ -53,7 +49,7 @@ export default function TripList() {
     if (!file) return;
     try {
       const r = await importData(file, (t) =>
-        confirm(`Chuyến đi "${t.name}" đã có trên máy.\n\nOK = thay bằng bản trong file\nHuỷ = giữ cả hai`)
+        confirm(`Chuyến đi "${t.name}" đã có trong tài khoản.\n\nOK = thay bằng bản trong file\nHuỷ = giữ cả hai`)
           ? 'replace'
           : 'copy',
       );
@@ -92,15 +88,6 @@ export default function TripList() {
         />
       </header>
 
-      {needBackup && (
-        <button className="backup-line" onClick={() => exportData()}>
-          <span>💾</span>
-          <span className="grow">
-            {last ? `Sao lưu lần cuối ${new Date(last).toLocaleDateString('vi-VN')}` : 'Chưa sao lưu lần nào'} · dữ liệu chỉ nằm trên máy này
-          </span>
-          <b>Sao lưu</b>
-        </button>
-      )}
       {message && (
         <div className="notice info" onClick={() => setMessage(undefined)}>
           {message}
@@ -308,7 +295,7 @@ function WelcomeEmpty({ today, onImport }: { today: string; onImport: () => void
         🧳
       </div>
       <h2>Bắt đầu chuyến đi đầu tiên</h2>
-      <p className="muted">Lên lịch từng ngày, ghi món muốn ăn, đặt chỗ, đồ mang và chi phí. Mọi thứ lưu ngay trên máy này.</p>
+      <p className="muted">Lên lịch từng ngày, ghi món muốn ăn, đặt chỗ, đồ mang và chi phí. Mọi thứ lưu trong tài khoản, mở được trên iPhone và iPad.</p>
       <Link to="/trip/new" className="btn primary">
         + Tạo chuyến đi
       </Link>

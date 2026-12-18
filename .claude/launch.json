@@ -25,11 +25,11 @@
       "port": 5180
     },
     {
-      "name": "firebase-auth-emulator",
+      "name": "firebase-emulators",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
-        "emulators:auth"
+        "emulators"
       ],
       "port": 4000
     },

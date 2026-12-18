@@ -35,6 +35,12 @@ service cloud.firestore {
       return roleIn(tripId) in ['owner', 'editor'];
     }
 
+    /** Quyền trong chuyến sau khi cả lô ghi xong (lô vừa tạo chuyến vừa thêm mục con) */
+    function roleAfter(tripId) {
+      let after = getAfter(tripPath(tripId));
+      return signedIn() && after != null ? after.data.roles.get(uid(), null) : null;
+    }
+
     /** roles và memberIds khớp nhau, quyền hợp lệ, đúng một chủ chuyến và đó là ownerId */
     function validAccess(d) {
       return d.memberIds is list
@@ -110,8 +116,9 @@ service cloud.firestore {
       match /{sub}/{docId} {
         allow read: if sub in ['stops', 'bookings', 'packingItems', 'wishes', 'expenses', 'images']
           && roleIn(tripId) != null;
+        // Trước lô ghi (sửa, hoặc xoá cả chuyến) hoặc sau lô ghi (tạo chuyến kèm mục con) có quyền sửa
         allow write: if sub in ['stops', 'bookings', 'packingItems', 'wishes', 'expenses', 'images']
-          && canEdit(tripId)
+          && (canEdit(tripId) || roleAfter(tripId) in ['owner', 'editor'])
           && (request.resource == null || request.resource.data.tripId == tripId);
       }
     }

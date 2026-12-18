@@ -8,3 +8,5 @@ dist
 !.env.emulator
 firebase-debug.log
 *-debug.log
+.java-tmp/
+firestore-debug.log

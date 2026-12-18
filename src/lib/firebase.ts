@@ -31,6 +31,8 @@ auth.languageCode = 'vi';
 /** Bộ nhớ đệm trên máy: mở lại app thấy ngay dữ liệu, mất sóng vẫn xem và sửa được */
 export const firestore = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  // Trường undefined thì bỏ qua (như IndexedDB), thay vì báo lỗi
+  ignoreUndefinedProperties: true,
 });
 
 // Chạy với Firebase Emulator trên máy: đặt VITE_FIREBASE_EMULATOR=1 trong .env.local

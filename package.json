@@ -8,14 +8,12 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "icons": "node scripts/icons.mjs",
-    "emulators": "firebase emulators:start --only auth,firestore --project travel-planner-294ee",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-du-lich \"vitest run tests\"",
+    "emulators": "node scripts/firebase.mjs emulators:start --only auth,firestore --project travel-planner-294ee",
+    "test:rules": "node scripts/firebase.mjs emulators:exec --only firestore --project demo-du-lich \"vitest run tests\"",
     "dev:emulator": "vite --mode emulator",
-    "emulators:auth": "firebase emulators:start --only auth --project travel-planner-294ee"
+    "emulators:auth": "node scripts/firebase.mjs emulators:start --only auth --project travel-planner-294ee"
   },
   "dependencies": {
-    "dexie": "^4.4.7",
-    "dexie-react-hooks": "^4.4.0",
     "firebase": "^13.5.1",
     "leaflet": "^1.9.4",
     "react": "^19.3.1",
