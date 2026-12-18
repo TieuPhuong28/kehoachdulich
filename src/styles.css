@@ -106,6 +106,8 @@ input, select, textarea {
 .stops li.stop {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   background: var(--card); border-radius: var(--radius); padding: 8px 10px;
+  /* Ô lưới mặc định không co nhỏ hơn nội dung: thiếu dòng này thì chữ dài làm thẻ tràn ngang màn hình */
+  min-width: 0;
 }
 .stops li.stop.selected { outline: 2px solid var(--primary); }
 .stop-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 4px 0; text-align: left; cursor: pointer; }
@@ -538,6 +540,8 @@ html { scrollbar-gutter: stable; }
 .stops li.stop .tagline.money {
   display: flex; align-items: center; gap: 6px; text-decoration: none; background: none; border: 0;
   font: inherit; font-size: 0.85rem; text-align: left; cursor: pointer; color: #1d4ed8;
+  /* Không cho dòng tiền dài đẩy thẻ điểm rộng quá màn hình: co lại và hiện "…" */
+  min-width: 0; max-width: 100%;
 }
 .stops li.stop .tagline.money .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tagline.money .edit-hint { flex: none; font-size: 0.78rem; font-weight: 600; }
@@ -816,5 +820,18 @@ button.trip-progress { cursor: pointer; }
 .md-table th, .md-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .md-table th { background: #f3f4f6; font-weight: 600; white-space: nowrap; }
 .md-table tr:last-child td { border-bottom: 0; }
+/* Ảnh chụp màn hình trong hướng dẫn: một ảnh thì canh giữa, nhiều ảnh thì thành dải vuốt ngang */
+.md-figs { display: flex; justify-content: center; gap: 12px; margin: 6px 0 16px; }
+.md-figs.many {
+  justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory;
+  padding-bottom: 6px; -webkit-overflow-scrolling: touch;
+}
+.md-figs figure { margin: 0; flex: 0 0 min(250px, 72%); scroll-snap-align: center; }
+.md-figs.many figure { flex-basis: min(230px, 66%); }
+.md-figs img {
+  display: block; width: 100%; height: auto; border-radius: 14px;
+  border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08); background: #f3f4f6;
+}
+.md-figs figcaption { font-size: 0.8rem; color: var(--muted); text-align: center; margin-top: 6px; line-height: 1.35; }
 .guide-top { width: 100%; margin-top: 16px; }
 .welcome-guide { margin-top: 4px; font-weight: 600; text-decoration: none; padding: 8px; }

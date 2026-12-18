@@ -22,6 +22,8 @@ Lần đầu mở, trang chủ có 3 cách bắt đầu:
 | **👀 Xem thử chuyến mẫu** | Muốn xem app trông thế nào khi đã có dữ liệu (chuyến Đà Lạt 3 ngày, xoá được) |
 | **📥 Nhập file người thân gửi** | Có người đã lên kế hoạch và gửi file cho mình |
 
+![Trang chào khi mở app lần đầu](public/huong-dan/01-trang-chao.jpg)
+
 ---
 
 ## 1. Tạo chuyến đi
@@ -37,6 +39,8 @@ Bấm **+ Chuyến đi mới** (nút xanh ở cuối trang chủ).
 | 👥 Ghi tên từng người | Lan, Minh | Không bắt buộc. Có tên thì tab Chi phí tính được **ai nợ ai** |
 | Ngân sách cả chuyến | 6.000.000 | Gõ `6000000` là app tự thêm dấu chấm. Nút **000** thêm nhanh 3 số 0 |
 | Ảnh bìa | 🏮 Phố cổ | Chọn hình có sẵn hoặc **📷 Chọn ảnh từ máy** |
+
+![Form tạo chuyến: Hội An 3 ngày, 2 người Lan và Minh](public/huong-dan/02-tao-chuyen.jpg)
 
 Bấm **Tạo chuyến đi**. App mở ngay trang chuyến đi.
 
@@ -59,12 +63,19 @@ Chọn ngày (Ngày 1, Ngày 2…) → **+ Thêm điểm cho ngày 1**. Có 3 c�
 
 Chọn xong, đặt **Giờ dự kiến** (ví dụ 15:00) → **Thêm vào lịch trình**.
 
+![Tìm "Chùa Cầu" rồi chọn kết quả](public/huong-dan/05-them-diem.jpg)
+![Không tìm thấy: app gợi ý dán link hoặc chạm bản đồ](public/huong-dan/05b-them-diem-khong-thay.jpg)
+
 ### Những gì app tự làm
 - Đoán **loại điểm** theo tên (🛕 Chùa Cầu, 🛍️ Chợ Hội An…).
 - Vẽ các điểm trong ngày lên bản đồ, đánh số, nối đường; mỗi ngày một màu.
 - Tính **thời gian đi đường** giữa hai điểm, ví dụ *🚗 3 phút · 1000 m*, và tổng thời gian trong ngày (*🕘 15:00 – 17:00*).
 - Báo **giờ trống** giữa hai điểm (*trống 57 phút*) và gợi ý *ăn trưa?* / *ăn tối?* nếu khoảng trống rơi vào giờ ăn.
 - Hiện **thời tiết** trên từng ngày: còn xa thì là mức "thường gặp" (dấu ~), trong 15 ngày tới là dự báo. Có lưu ý tự động khi trời mưa, rét, nắng gắt…
+- Đặt chỗ chưa xong (ví dụ nhận phòng) có nhãn **Chưa đặt** ngay trong lịch.
+
+![Ngày 1 trên bản đồ: các điểm đánh số, nối đường](public/huong-dan/03-lich-trinh-ban-do.jpg)
+![Danh sách điểm: giờ, đi đường, giờ trống, lưu ý, món nên ăn](public/huong-dan/04-lich-trinh-cac-diem.jpg)
 
 ### Sửa chi tiết một điểm
 Chạm vào điểm → **⋯ Sửa**. Bảng sửa có:
@@ -77,7 +88,10 @@ Chạm vào điểm → **⋯ Sửa**. Bảng sửa có:
 - **Thứ tự và ngày**: ↑ Lên / ↓ Xuống, hoặc chuyển sang ngày khác
 - **Xem trên Google Maps**, **Xoá điểm này**
 
+Ô **Nên ăn** có sẵn các món trong danh sách Muốn làm: chạm một món là điền xong.
 Bấm **Xong** để đóng. Lưu ý và món ăn hiện ngay dưới tên điểm trong lịch trình.
+
+![Bảng ⋯ Sửa của một điểm](public/huong-dan/06-sua-diem.jpg)
 
 ### Các nút khác trong tab
 - **+ Lưu ý trong ngày**: một dòng nhắc cho cả ngày (ví dụ "Mang áo mưa").
@@ -88,10 +102,10 @@ Bấm **Xong** để đóng. Lưu ý và món ăn hiện ngay dưới tên đi�
 ### ✨ Nhờ AI lên lịch
 Bấm **✨ AI lên lịch** → chọn ngày, **Nhịp độ** (Thong thả / Vừa phải / Đi nhiều), **Gia đình thích** (thiên nhiên, ẩm thực, có trẻ nhỏ…) và **Yêu cầu thêm** → **✨ Nhờ AI lên lịch**.
 
-Chờ khoảng 10–20 giây. AI trả về từng ngày, mỗi điểm có giờ đến, thời gian ở lại, việc nên làm, ⚠ lưu ý, 🍜 món nên ăn và **💰 giá ước tính mỗi người**. Ví dụ với Hội An 2 ngày, chọn "Ẩm thực địa phương":
+Chờ khoảng 10–20 giây. AI trả về từng ngày, mỗi điểm có giờ đến, thời gian ở lại, việc nên làm, ⚠ lưu ý, 🍜 món nên ăn và **💰 giá ước tính mỗi người**. Ví dụ với Hội An, chọn "Ẩm thực địa phương" và yêu cầu "Buổi tối muốn dạo phố cổ ngắm đèn lồng":
 
-> 08:30 · 🛕 Chùa Cầu · 🍜 Cao lầu · ở 45 phút · 📍 có trên bản đồ
-> 11:30 · 🍜 Quán Cơm gà Bà Buội · 💰 ~40k–70k/người · ≈ vị trí AI ước đoán, nên kiểm tra lại
+![Chọn ngày, nhịp độ, sở thích và yêu cầu thêm](public/huong-dan/20-ai-len-lich.jpg)
+![AI trả về 4 điểm, mỗi điểm có giá ước tính](public/huong-dan/21-ai-ket-qua.jpg)
 
 Bỏ chọn điểm không thích. Không vừa ý thì bấm **↻ Hỏi lại**. Cuối danh sách có 2 ô đánh dấu:
 - **Ghi các lưu ý ngày vào "Lưu ý trong ngày"**
@@ -121,7 +135,11 @@ Danh sách "phải làm cho bằng được" của chuyến đi, chia 3 loại: 
    - **✨ Gợi ý cho mình** → chờ 10–30 giây → mỗi gợi ý có một câu vì sao nên đi, nên ăn. Bấm **+ Thêm** ở mục thích. Muốn xem gợi ý khác thì bấm **↻ Gợi ý khác**.
    - Mục nào AI không tìm được vị trí sẽ có nút **+ Vị trí** trong danh sách Muốn làm. Thêm vị trí (tìm tên hoặc dán link Google Maps) thì mới **+ Xếp** được vào lịch trình.
 
-Thanh trên cùng đếm **🏆 thành tựu**, ví dụ *0 / 3 thành tựu · Còn 1 điểm đến, 2 món ăn*.
+Thanh trên cùng đếm **🏆 thành tựu**, ví dụ *0 / 6 thành tựu · Còn 2 điểm đến, 3 món ăn, 1 chỗ check-in*.
+Mục đã xếp vào lịch có nhãn **Ngày 1**, **Ngày 2**… để biết hôm nào làm.
+
+![Danh sách Muốn làm của chuyến Hội An](public/huong-dan/07-muon-lam.jpg)
+![Thêm món ăn: app gợi ý món nổi tiếng của vùng](public/huong-dan/08-them-mon-an.jpg)
 
 ---
 
@@ -138,12 +156,16 @@ Thanh trên cùng đếm **🏆 thành tựu**, ví dụ *0 / 3 thành tựu · 
 - **Giá dự kiến** và **Đã trả**: tự hiện trong tab Chi phí, không cần nhập lại.
 - **Mã đặt chỗ**, ghi chú, **ảnh vé** (📷 Chụp ảnh / 🖼 Chọn ảnh). Ảnh được nén nhỏ trước khi lưu.
 
+Mục còn "Chưa đặt" có nút **✓ Đã đặt xong** ngay trong danh sách: đặt xong thì bấm, khỏi mở ra sửa.
 Giờ xe và giờ nhận phòng cũng hiện trong lịch của ngày tương ứng.
 
 ### Đồ mang
 - Bấm một mẫu để có ngay danh sách: **Cơ bản, Đi biển, Đi núi trời lạnh, Có trẻ nhỏ, Công tác**.
 - Thêm món riêng ở ô **Thêm món…**, chọn nhóm (Giấy tờ, Quần áo, Thuốc…).
-- Soạn đồ đến đâu, tích đến đó. Trang chủ hiện tiến độ, ví dụ *Đặt chỗ 1/2 · Đồ mang 4/10*.
+- Soạn đồ đến đâu, tích đến đó. Trang chủ hiện tiến độ, ví dụ *Đặt chỗ 2/3 · Đồ mang 4/10*.
+
+![Tab Chuẩn bị: việc cần làm sớm, đặt chỗ, đồ mang](public/huong-dan/09-chuan-bi.jpg)
+![Trang chủ trước chuyến: đếm ngày, tiến độ chuẩn bị, tiền dự kiến](public/huong-dan/12-trang-chu-truoc-chuyen.jpg)
 
 ---
 
@@ -161,6 +183,8 @@ Mỗi khoản có 2 con số: **Dự kiến** (kế hoạch) và **Đã chi** (t
 Nếu đã ghi tên người đi, mỗi khoản có ô **Ai trả?**. App tự tính và ghi kết quả, ví dụ:
 > Lan đã trả 3tr · Minh đã trả 0đ → **Minh trả Lan 1.500.000đ**
 
+![Tab Chi phí: ngân sách, từng loại và phần Chia tiền](public/huong-dan/10-chi-phi.jpg)
+
 ---
 
 ## 6. Gửi cho người đi cùng
@@ -171,6 +195,8 @@ Trong chuyến đi, bấm **Gửi** (góc trên). Có 2 lựa chọn:
 |---|---|
 | **📄 Trang xem lịch trình** | Một file trang web: mở là xem lịch từng ngày, có nút chỉ đường, **không cần cài app**. Không kèm mã đặt chỗ, ảnh vé. Có thể đánh dấu để kèm tổng chi phí dự kiến |
 | **📦 Gửi file** | Toàn bộ chuyến (lịch trình, Muốn làm, đặt chỗ kèm mã và ảnh vé, đồ mang, chi phí). Người nhận mở app → **⋯ → 📥 Nhập file** |
+
+![Bảng Gửi với 2 cách gửi](public/huong-dan/11-gui.jpg)
 
 Trên iPhone, app mở bảng Chia sẻ để gửi qua Zalo, AirDrop…; trên máy tính, file được tải về.
 
@@ -188,9 +214,13 @@ Khi đến ngày đi, app tự chuyển sang chế độ **Đang đi**.
 - **Đã chi** so với ngân sách, *Hôm nay đã chi …*, tiền mỗi người.
 - **Mở lịch trình hôm nay ›**.
 
+![Trang chủ khi đang đi](public/huong-dan/13-trang-chu-dang-di.jpg)
+
 ### Tới nơi thì bấm "Đã tới"
-Trong lịch trình, chạm vào điểm → **✓ Đã tới**. App ghi giờ tới (ví dụ *Đã tới 09:32*). Bấm nhầm thì chọn **bỏ**.
+Trong lịch trình, chạm vào điểm → **✓ Đã tới**. App ghi giờ tới (ví dụ *Đã tới 15:05*). Bấm nhầm thì chọn **bỏ**.
 Giờ này dùng để dựng hành trình thật trong màn Tổng kết.
+
+![Hai điểm đã tới; điểm đang chọn có nút ✓ Đã tới và 💰 + Chi phí](public/huong-dan/14-da-toi.jpg)
 
 ### Ghi tiền ngay khi chi
 Chạm vào điểm → **💰 + Chi phí**. Form **Vừa chi** đã điền sẵn ngày và địa điểm; chỉ cần nhập số tiền, tên khoản và **ai trả**.
@@ -198,7 +228,9 @@ Hoặc vào tab Chi phí → **+ Đã chi**.
 
 ### Đánh dấu thành tựu
 Tab **⭐ Muốn làm** → chạm vòng tròn bên trái mục vừa làm được (ví dụ *Bánh mì Phượng*).
-App chúc mừng 🎉, cho ghi ngày, nơi và **cảm nhận** ("Giòn, pate thơm, xếp hàng 15 phút") → **Lưu thành tựu**.
+App chúc mừng 🎉, cho ghi ngày, nơi và **cảm nhận** ("Sợi mì dai, nước sốt đậm") → **Lưu thành tựu**.
+
+![Đánh dấu đã ăn Cao lầu](public/huong-dan/15-thanh-tuu.jpg)
 
 ---
 
@@ -213,8 +245,13 @@ Khi chuyến đã qua, trang chủ chuyển nó xuống mục **Đã đi**. Bấ
 - **Chi tiêu**: ngân sách, đã chi, còn lại, các khoản dự kiến chưa chi và **khoản phát sinh**.
 - **Để dành lần sau**: những mục Muốn làm chưa làm được → **Chép sang một chuyến đi mới**.
 
+![Tổng kết: số liệu, bản đồ đường đi, thành tựu](public/huong-dan/16-tong-ket.jpg)
+![Chi tiêu thật so với kế hoạch, và mục Để dành lần sau](public/huong-dan/17-tong-ket-chi-tieu.jpg)
+
 Trang chủ cộng dồn kỷ niệm của mọi chuyến: *… chuyến · … nơi · … món đã ăn · 🏆 … đã đạt*.
 Nút **Gửi** ở màn Tổng kết dùng để chia sẻ lại chuyến đi.
+
+![Trang chủ sau chuyến: mục Đã đi và số liệu kỷ niệm](public/huong-dan/18-trang-chu-da-di.jpg)
 
 ---
 
@@ -225,3 +262,6 @@ Nút **Gửi** ở màn Tổng kết dùng để chia sẻ lại chuyến đi.
 - **Xoá chuyến đi**: **Sửa** → cuối trang **Xoá chuyến đi**.
 - **Dùng trên iPhone và iPad cùng lúc**: dữ liệu không tự đồng bộ. Gửi file từ máy này rồi **Nhập file** ở máy kia.
 - **AI có thể nhầm**: luôn kiểm tra lại giờ mở cửa, giá vé, đường đi trước khi đi.
+- **Đọc lại hướng dẫn này**: trang chủ → **⋯ → 📖 Hướng dẫn**.
+
+![Menu ⋯ ở trang chủ](public/huong-dan/19-menu.jpg)

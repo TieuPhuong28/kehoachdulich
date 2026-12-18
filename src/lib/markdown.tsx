@@ -1,5 +1,5 @@
 // Hiển thị markdown đơn giản (đủ cho HUONG-DAN.md): tiêu đề, đoạn, danh sách lồng nhau, bảng,
-// trích dẫn, đường kẻ; trong dòng: **đậm**, *nghiêng*, `mã`, [link](...). Không dùng thư viện ngoài.
+// trích dẫn, đường kẻ, ảnh chụp màn hình; trong dòng: **đậm**, *nghiêng*, `mã`, [link](...). Không dùng thư viện ngoài.
 import type { ReactNode } from 'react';
 
 export type Block =
@@ -8,7 +8,8 @@ export type Block =
   | { type: 'hr' }
   | { type: 'quote'; lines: string[] }
   | { type: 'table'; head: string[]; rows: string[][] }
-  | { type: 'list'; list: List };
+  | { type: 'list'; list: List }
+  | { type: 'img'; images: { alt: string; src: string }[] };
 
 type List = { ordered: boolean; items: { text: string; children?: List }[] };
 
@@ -22,6 +23,15 @@ export function slugify(text: string): string {
 }
 
 const LIST_RE = /^(\s*)([-*]|\d+\.)\s+(.*)$/;
+/** Dòng chỉ có một ảnh: ![chú thích](đường dẫn) */
+const IMG_RE = /^\s*!\[([^\]]*)\]\(([^)\s]+)\)\s*$/;
+
+/** Ảnh trong HUONG-DAN.md viết "public/huong-dan/x.jpg" để xem được trên GitHub;
+ *  trong app thư mục public/ được phục vụ ở gốc trang. */
+export function imageUrl(src: string): string {
+  if (/^(https?:|data:)/.test(src)) return src;
+  return import.meta.env.BASE_URL + src.replace(/^(\.\/)?public\//, '');
+}
 const cells = (line: string) =>
   line
     .trim()
@@ -43,6 +53,14 @@ export function parseMarkdown(src: string): Block[] {
     if (h) {
       blocks.push({ type: 'h', level: h[1].length as 1 | 2 | 3, text: h[2], id: slugify(h[2]) });
       i++;
+    } else if (IMG_RE.test(line)) {
+      // Các dòng ảnh liền nhau gom thành một dải ảnh
+      const images: { alt: string; src: string }[] = [];
+      for (let m = IMG_RE.exec(lines[i] ?? ''); m; m = IMG_RE.exec(lines[i] ?? '')) {
+        images.push({ alt: m[1], src: imageUrl(m[2]) });
+        i++;
+      }
+      blocks.push({ type: 'img', images });
     } else if (/^-{3,}\s*$/.test(line)) {
       blocks.push({ type: 'hr' });
       i++;
@@ -64,7 +82,7 @@ export function parseMarkdown(src: string): Block[] {
       blocks.push({ type: 'list', list: parseList(lines.slice(start, i)) });
     } else {
       const para: string[] = [];
-      while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|>|\||-{3,}\s*$)/.test(lines[i]) && !LIST_RE.test(lines[i])) para.push(lines[i++].trim());
+      while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|>|\||-{3,}\s*$)/.test(lines[i]) && !LIST_RE.test(lines[i]) && !IMG_RE.test(lines[i])) para.push(lines[i++].trim());
       blocks.push({ type: 'p', text: para.join(' ') });
     }
   }
@@ -190,5 +208,19 @@ export function BlockView({ block, onAnchor }: { block: Block; onAnchor: (id: st
       );
     case 'list':
       return <ListView list={block.list} onAnchor={onAnchor} />;
+    case 'img':
+      return (
+        <div className={`md-figs${block.images.length > 1 ? ' many' : ''}`}>
+          {block.images.map((im, n) => (
+            <figure key={n}>
+              {/* Bấm ảnh để xem cỡ thật */}
+              <a href={im.src} target="_blank" rel="noreferrer">
+                <img src={im.src} alt={im.alt} loading="lazy" width={375} height={812} />
+              </a>
+              {im.alt && <figcaption>{im.alt}</figcaption>}
+            </figure>
+          ))}
+        </div>
+      );
   }
 }
