@@ -1,6 +1,6 @@
 # Du lịch của mình
 
-Ứng dụng web lập kế hoạch chuyến đi trong nước, dùng trên iPhone và iPad. Xem kế hoạch tổng thể ở [PLAN.md](PLAN.md).
+Ứng dụng web lập kế hoạch chuyến đi trong nước, dùng trên iPhone và iPad. Xem kế hoạch tổng thể ở [PLAN.md](PLAN.md), cách dùng theo một chuyến đi ở [HUONG-DAN.md](HUONG-DAN.md).
 
 - Dữ liệu chỉ lưu trên trình duyệt của máy đang dùng (không có máy chủ, không tài khoản).
 - Chuyển dữ liệu sang máy khác hoặc cho người thân: **Gửi chuyến đi** / **Sao lưu tất cả** → AirDrop, Zalo, Lưu vào Tệp; bên nhận bấm **Nhập file**.

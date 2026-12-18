@@ -79,6 +79,7 @@ export default function TripList() {
           <div className="menu-list">
             <button onClick={() => (closeMenu(), fileRef.current?.click())}>📥 Nhập file</button>
             {!!trips?.length && <button onClick={() => (closeMenu(), exportData())}>💾 Sao lưu tất cả</button>}
+            <Link to="/guide">📖 Hướng dẫn</Link>
             <Link to="/settings">⚙️ Cài đặt</Link>
           </div>
         </details>
@@ -322,6 +323,9 @@ function WelcomeEmpty({ today, onImport }: { today: string; onImport: () => void
           📥 Nhập file người thân gửi
         </button>
       </div>
+      <Link to="/guide" className="welcome-guide small">
+        📖 Lần đầu dùng? Đọc hướng dẫn sử dụng
+      </Link>
     </section>
   );
 }

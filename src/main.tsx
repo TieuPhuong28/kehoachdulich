@@ -13,6 +13,7 @@ import ExpenseForm from './pages/ExpenseForm';
 import Settings from './pages/Settings';
 import AiPlan from './pages/AiPlan';
 import AiIdeas from './pages/AiIdeas';
+import Guide from './pages/Guide';
 
 // Xin trình duyệt giữ dữ liệu lâu dài (Safari ít xoá hơn khi app đã được cài lên màn hình chính).
 navigator.storage?.persist?.().catch(() => {});
@@ -33,6 +34,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/trip/:id/ai-plan" element={<AiPlan />} />
         <Route path="/trip/:id/ai-ideas" element={<AiIdeas />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/guide" element={<Guide />} />
       </Routes>
     </HashRouter>
   </StrictMode>,
