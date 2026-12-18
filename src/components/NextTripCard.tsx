@@ -9,17 +9,28 @@ import { coverOf, coverStyle } from '../lib/covers';
 import { directionsUrl } from '../lib/gmaps';
 import { formatVND, perPersonText, shortVND } from '../lib/money';
 import { alertText, prepAlerts } from '../lib/prep';
+import { iconOf, range, useTripWeather, warningsOf } from '../lib/weather';
 
 export default function NextTripCard({ trip, today }: { trip: Trip; today: string }) {
   const stops = useStops(trip.id);
   const bookings = useBookings(trip.id);
   const packing = usePacking(trip.id);
   const expenses = useExpenses(trip.id);
+  const ongoing = trip.startDate <= today;
+  const dayIndex = ongoing ? dayCount(trip.startDate, today) - 1 : -1;
+  // Thời tiết hôm nay (đang đi) hoặc ngày đầu (sắp đi). Có lưu tạm trên máy, không gọi lại mỗi lần mở
+  const days = dayCount(trip.startDate, trip.endDate);
+  const weather = useTripWeather(
+    stops ? trip.startDate : undefined,
+    Array.from({ length: days }, (_, d) => (stops ?? []).filter((s) => s.day === d).map((s) => ({ lat: s.lat, lng: s.lng }))),
+    trip.destination,
+    trip.place,
+  );
   if (!stops || !bookings || !packing || !expenses) return <div className="next-trip loading" aria-hidden />;
 
   const cover = coverOf(trip);
-  const ongoing = trip.startDate <= today;
-  const dayIndex = ongoing ? dayCount(trip.startDate, today) - 1 : -1;
+  const w = weather.days[Math.max(0, dayIndex)];
+  const warn = w ? warningsOf(w)[0] : undefined;
   const daysLeft = dayCount(today, trip.startDate) - 1;
   const href = `/trip/${trip.id}`;
 
@@ -32,6 +43,13 @@ export default function NextTripCard({ trip, today }: { trip: Trip; today: strin
         <span className="nt-badge">
           {ongoing ? `Đang đi · Ngày ${dayIndex + 1}` : daysLeft <= 1 ? 'Ngày mai đi' : `Còn ${daysLeft} ngày`}
         </span>
+        {w && (
+          <span className="nt-weather" title={ongoing ? 'Thời tiết hôm nay' : 'Thời tiết ngày đầu'}>
+            {iconOf(w)} {w.mode === 'climate' && '~'}
+            {range(w)}
+            {w.rainPct !== undefined && w.rainPct >= 30 && <small> · mưa {w.rainPct}%</small>}
+          </span>
+        )}
         <span className="nt-title">
           <strong>{trip.name}</strong>
           <span>
@@ -42,6 +60,7 @@ export default function NextTripCard({ trip, today }: { trip: Trip; today: strin
       </Link>
 
       <div className="nt-body">
+        {warn && <p className="nt-warn">⚠ {ongoing ? 'Hôm nay' : 'Ngày đầu'}: {warn}</p>}
         {ongoing ? (
           <TodayRow trip={trip} stops={stops.filter((s) => s.day === dayIndex)} />
         ) : (

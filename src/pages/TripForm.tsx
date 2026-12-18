@@ -39,13 +39,14 @@ export default function TripForm() {
     people: undefined,
     budget: undefined,
     coverPhoto: undefined,
+    members: undefined,
   });
   const [error, setError] = useState<string>();
 
   useEffect(() => {
     if (trip) {
-      const { name, destination, startDate, endDate, notes, cover, place, people, budget, coverPhoto } = trip;
-      setForm({ name, destination, startDate, endDate, notes, cover, place, people, budget, coverPhoto });
+      const { name, destination, startDate, endDate, notes, cover, place, people, budget, coverPhoto, members } = trip;
+      setForm({ name, destination, startDate, endDate, notes, cover, place, people, budget, coverPhoto, members });
     }
   }, [trip]);
 
@@ -62,7 +63,7 @@ export default function TripForm() {
     if (!name) return setError('Hãy đặt tên cho chuyến đi.');
     if (form.endDate < form.startDate) return setError('Ngày về phải sau hoặc bằng ngày đi.');
     if (dayCount(form.startDate, form.endDate) > 60) return setError('Chuyến đi dài tối đa 60 ngày.');
-    const input = { ...form, name, destination: form.destination.trim() };
+    const input = { ...form, name, destination: form.destination.trim(), members: cleanMembers(form.members, form.people ?? 1) };
     if (editing) {
       await updateTrip(id, input);
       navigate(`/trip/${id}`, { replace: true });
@@ -147,6 +148,29 @@ export default function TripForm() {
             </button>
           </div>
           <span className="muted small">Để tính tiền mỗi người.</span>
+          {(form.people ?? 1) >= 2 && (
+            <details className="members" open={!!form.members?.some((m) => m.trim())}>
+              <summary>👥 Ghi tên từng người để chia tiền (không bắt buộc)</summary>
+              <div className="members-list">
+                {Array.from({ length: form.people ?? 1 }, (_, i) => (
+                  <input
+                    key={i}
+                    value={form.members?.[i] ?? ''}
+                    placeholder={`Người ${i + 1}`}
+                    aria-label={`Tên người ${i + 1}`}
+                    onChange={(e) =>
+                      setForm((f) => {
+                        const list = Array.from({ length: f.people ?? 1 }, (_, j) => f.members?.[j] ?? '');
+                        list[i] = e.target.value;
+                        return { ...f, members: list };
+                      })
+                    }
+                  />
+                ))}
+              </div>
+              <span className="muted small">Có tên thì mỗi khoản chi ghi được ai trả, tab Chi phí tính ai nợ ai.</span>
+            </details>
+          )}
         </div>
         <MoneyInput
           label="Ngân sách cả chuyến (không bắt buộc)"
@@ -263,4 +287,16 @@ function CoverPhoto({
       {error && <p className="error small">{error}</p>}
     </div>
   );
+}
+
+/** Tên người đi: bỏ khoảng trắng, ô trống thành "Người N", tên trùng thêm số. Không ghi tên nào thì bỏ */
+function cleanMembers(list: string[] | undefined, people: number): string[] | undefined {
+  if (people < 2 || !list?.some((m) => m.trim())) return undefined;
+  const seen = new Set<string>();
+  return Array.from({ length: people }, (_, i) => {
+    let n = list[i]?.trim() || `Người ${i + 1}`;
+    for (let k = 2; seen.has(n.toLowerCase()); k++) n = `${list[i]?.trim() || 'Người'} ${k}`;
+    seen.add(n.toLowerCase());
+    return n;
+  });
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { Booking, Trip } from '../data/db';
 import { dayCount, formatDate, todayISO, useBookingsByTrip, useMoneyByTrip, useStopCounts, useTrips, useWishStats, type WishStats } from '../data/repo';
 import { shortVND } from '../lib/money';
@@ -7,6 +7,7 @@ import { coverOf, coverStyle } from '../lib/covers';
 import { exportData, importData, lastBackupAt } from '../lib/backup';
 import { alertText, prepAlerts } from '../lib/prep';
 import NextTripCard from '../components/NextTripCard';
+import { createSampleTrip } from '../lib/sampleTrip';
 
 const BACKUP_REMIND_DAYS = 14;
 
@@ -106,13 +107,7 @@ export default function TripList() {
       )}
 
       {trips === undefined ? null : trips.length === 0 ? (
-        <div className="empty">
-          <p>Chưa có chuyến đi nào.</p>
-          <p className="muted">Tạo chuyến đi đầu tiên, hoặc nhập file người thân gửi cho bạn.</p>
-          <button className="btn" onClick={() => fileRef.current?.click()}>
-            📥 Nhập file người thân gửi
-          </button>
-        </div>
+        <WelcomeEmpty today={today} onImport={() => fileRef.current?.click()} />
       ) : (
         <>
           {next && <NextTripCard key={next.id} trip={next} today={today} />}
@@ -291,5 +286,42 @@ function MemoryStats({ trips, wishStats }: { trips: Trip[]; wishStats?: Map<stri
         </div>
       ))}
     </div>
+  );
+}
+
+/** Trang chủ khi chưa có chuyến: 3 cách bắt đầu */
+function WelcomeEmpty({ today, onImport }: { today: string; onImport: () => void }) {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  async function sample() {
+    setBusy(true);
+    try {
+      navigate(`/trip/${await createSampleTrip(today)}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="welcome">
+      <div className="welcome-hero" aria-hidden>
+        🧳
+      </div>
+      <h2>Bắt đầu chuyến đi đầu tiên</h2>
+      <p className="muted">Lên lịch từng ngày, ghi món muốn ăn, đặt chỗ, đồ mang và chi phí. Mọi thứ lưu ngay trên máy này.</p>
+      <Link to="/trip/new" className="btn primary">
+        + Tạo chuyến đi
+      </Link>
+      <p className="welcome-tip small">
+        ✨ Tạo xong, bấm <b>AI lên lịch</b> trong chuyến để AI gợi ý điểm đi từng ngày.
+      </p>
+      <div className="welcome-alt">
+        <button className="btn" onClick={sample} disabled={busy}>
+          {busy ? 'Đang tạo…' : '👀 Xem thử chuyến mẫu'}
+        </button>
+        <button className="btn" onClick={onImport}>
+          📥 Nhập file người thân gửi
+        </button>
+      </div>
+    </section>
   );
 }

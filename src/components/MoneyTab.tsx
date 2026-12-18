@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { kindOf } from "./BookingList";
 import type { Booking, Expense, Stop, Trip } from "../data/db";
 import {
+  setExpensePayer,
   saveExpense,
   dayCount,
   dayLabel,
@@ -186,6 +187,7 @@ export default function MoneyTab({
         <>
           <MoneySummary totals={totals} budget={trip.budget} people={trip.people} />
           <CategoryBars totals={totals} />
+          {(trip.members?.length ?? 0) >= 2 && <SplitMoney members={trip.members!} expenses={expenses} />}
           {groups.map((g) => (
             <section key={g.key}>
               <h2 className="sec">
@@ -272,6 +274,7 @@ function ExpenseRow({
   const sub = [
     booking && "🎫 Đặt chỗ",
     stop && `📍 ${stop.name}`,
+    e.paidBy && `👤 ${e.paidBy} trả`,
     spentInGroup > 0 &&
       `đã tiêu ${shortVND(spentInGroup)} trong nhóm ${c.label.toLowerCase()}`,
     e.notes,
@@ -413,6 +416,100 @@ function QuickFill({ trip, bookings, days }: { trip: Trip; bookings: Booking[]; 
           </li>
         )}
       </ul>
+    </section>
+  );
+}
+
+/**
+ * Chia đều tiền đã chi cho mọi người. Ai trả nhiều hơn phần mình thì được nhận lại.
+ * Trả nợ theo cách ít lần chuyển nhất (người nợ nhiều nhất trả người được nhận nhiều nhất).
+ */
+export function settle(members: string[], expenses: Expense[]) {
+  const spent = expenses.filter((e) => (e.actual ?? 0) > 0);
+  const paid = new Map(members.map((m) => [m, 0]));
+  for (const e of spent) if (e.paidBy && paid.has(e.paidBy)) paid.set(e.paidBy, paid.get(e.paidBy)! + e.actual!);
+  const total = spent.reduce((s, e) => s + e.actual!, 0);
+  const share = total / members.length;
+  const unassigned = spent.filter((e) => !e.paidBy || !paid.has(e.paidBy));
+  const bal = members.map((m) => ({ m, v: paid.get(m)! - share }));
+  const transfers: { from: string; to: string; amount: number }[] = [];
+  const debt = bal.filter((b) => b.v < -500).map((b) => ({ ...b, v: -b.v }));
+  const credit = bal.filter((b) => b.v > 500).map((b) => ({ ...b }));
+  debt.sort((a, b) => b.v - a.v);
+  credit.sort((a, b) => b.v - a.v);
+  let i = 0;
+  let j = 0;
+  while (i < debt.length && j < credit.length) {
+    const amount = Math.min(debt[i].v, credit[j].v);
+    if (amount >= 1000) transfers.push({ from: debt[i].m, to: credit[j].m, amount: Math.round(amount / 1000) * 1000 });
+    debt[i].v -= amount;
+    credit[j].v -= amount;
+    if (debt[i].v < 500) i++;
+    if (credit[j].v < 500) j++;
+  }
+  return { total, share, paid, unassigned, transfers };
+}
+
+function SplitMoney({ members, expenses }: { members: string[]; expenses: Expense[] }) {
+  const { total, share, paid, unassigned, transfers } = settle(members, expenses);
+  if (!total) return null;
+  return (
+    <section className="split">
+      <h2 className="sec">
+        <span>👥 Chia tiền</span>
+        <span className="muted">mỗi người {shortVND(share)}</span>
+      </h2>
+      <div className="card split-card">
+        <ul className="split-paid">
+          {members.map((m) => (
+            <li key={m}>
+              <span className="grow">{m}</span>
+              <span className="muted small">đã trả</span>
+              <b>{shortVND(paid.get(m)!)}</b>
+            </li>
+          ))}
+        </ul>
+        {unassigned.length > 0 ? (
+          <div className="split-unassigned">
+            <p className="small">
+              <b>{unassigned.length} khoản chưa ghi ai trả</b> ({shortVND(unassigned.reduce((s, e) => s + e.actual!, 0))}). Chọn người trả để tính đúng:
+            </p>
+            <ul>
+              {unassigned.map((e) => (
+                <li key={e.id}>
+                  <span className="grow">
+                    {e.title} <span className="muted">· {shortVND(e.actual!)}</span>
+                  </span>
+                  <select
+                    className="small-select"
+                    value=""
+                    aria-label={`Ai trả ${e.title}`}
+                    onChange={(ev) => setExpensePayer(e.id, ev.target.value || undefined)}
+                  >
+                    <option value="">Ai trả?</option>
+                    {members.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : transfers.length === 0 ? (
+          <p className="split-ok">✓ Mọi người đã trả đều nhau, không ai nợ ai.</p>
+        ) : (
+          <ul className="split-transfers">
+            {transfers.map((t, k) => (
+              <li key={k}>
+                <b>{t.from}</b> <span className="muted">trả</span> <b>{t.to}</b>
+                <span className="amt">{formatVND(t.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

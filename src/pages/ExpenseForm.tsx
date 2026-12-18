@@ -15,6 +15,8 @@ interface FormState {
   day: string;
   stopId: string;
   notes: string;
+  /** Ai trả ('' = chưa ghi) */
+  paidBy: string;
 }
 
 export default function ExpenseForm() {
@@ -41,12 +43,13 @@ export default function ExpenseForm() {
         day: expense.day === undefined ? '' : String(expense.day),
         stopId: expense.stopId ?? '',
         notes: expense.notes ?? '',
+        paidBy: expense.paidBy ?? '',
       });
     } else {
       const stopId = params.get('stop') ?? '';
       // ?cat=lodging… từ nút điền nhanh ở tab Chi phí
       const cat = CATEGORIES.find((c) => c.id === params.get('cat'))?.id;
-      setForm({ category: cat ?? (stopId ? 'ticket' : 'food'), title: '', day: params.get('day') ?? '', stopId, notes: '' });
+      setForm({ category: cat ?? (stopId ? 'ticket' : 'food'), title: '', day: params.get('day') ?? '', stopId, notes: '', paidBy: '' });
     }
   }, [form, trip, expense, editing, params]);
 
@@ -80,6 +83,7 @@ export default function ExpenseForm() {
         day: form.day === '' ? undefined : Number(form.day),
         stopId: form.stopId || undefined,
         notes: form.notes.trim() || undefined,
+        paidBy: form.paidBy && trip.members?.includes(form.paidBy) ? form.paidBy : undefined,
       },
       editing ? expenseId : undefined,
     );
@@ -178,9 +182,29 @@ export default function ExpenseForm() {
           )}
         </div>
 
+        {!!trip.members?.length && (
+          <div className="field-group">
+            <span className="label">Ai trả</span>
+            <div className="chips">
+              {trip.members.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={`chip-toggle${form.paidBy === m ? ' on' : ''}`}
+                  aria-pressed={form.paidBy === m}
+                  onClick={() => patch({ paidBy: form.paidBy === m ? '' : m })}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <span className="muted small">Để tab Chi phí tính ai nợ ai. Chỉ tính tiền đã chi.</span>
+          </div>
+        )}
+
         <label>
           Ghi chú
-          <textarea rows={2} value={form.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder="Ai trả, chia thế nào…" />
+          <textarea rows={2} value={form.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder={trip.members?.length ? 'Chia thế nào…' : 'Ai trả, chia thế nào…'} />
         </label>
 
         {error && <p className="error">{error}</p>}

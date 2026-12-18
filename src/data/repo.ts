@@ -33,7 +33,7 @@ export const useStopCounts = () =>
 
 // ---------- Chuyến đi ----------
 
-export type TripInput = Pick<Trip, 'name' | 'destination' | 'startDate' | 'endDate' | 'notes' | 'cover' | 'place' | 'people' | 'budget' | 'coverPhoto'>;
+export type TripInput = Pick<Trip, 'name' | 'destination' | 'startDate' | 'endDate' | 'notes' | 'cover' | 'place' | 'people' | 'budget' | 'coverPhoto' | 'members'>;
 
 export async function createTrip(input: TripInput): Promise<string> {
   const now = Date.now();
@@ -43,6 +43,7 @@ export async function createTrip(input: TripInput): Promise<string> {
 }
 
 export async function updateTrip(id: string, input: TripInput) {
+  const before = await db.trips.get(id);
   await db.transaction('rw', db.trips, db.stops, db.expenses, async () => {
     await db.trips.update(id, { ...input, updatedAt: Date.now() });
     // Nếu chuyến đi ngắn lại, dồn các điểm và khoản chi của ngày bị cắt về ngày cuối.
@@ -57,6 +58,21 @@ export async function updateTrip(id: string, input: TripInput) {
       .equals(id)
       .and((e) => e.day !== undefined && e.day > lastDay)
       .modify({ day: lastDay });
+    // Đổi tên người đi: các khoản "ai trả" đổi theo (so theo vị trí trong danh sách)
+    const was = before?.members ?? [];
+    const now = input.members ?? [];
+    const renamed = new Map(was.map((m, i) => [m, now[i]] as const).filter(([a, b]) => b && a !== b));
+    if (renamed.size || (was.length && !now.length)) {
+      await db.expenses
+        .where('tripId')
+        .equals(id)
+        .modify((e) => {
+          if (!e.paidBy) return;
+          if (!now.length) delete e.paidBy;
+          else if (renamed.has(e.paidBy)) e.paidBy = renamed.get(e.paidBy);
+          else if (!now.includes(e.paidBy)) delete e.paidBy;
+        });
+    }
   });
 }
 
@@ -491,6 +507,14 @@ export async function saveExpense(tripId: string, input: ExpenseInput, id?: stri
     await touchTrip(tripId);
   });
   return expenseId;
+}
+
+/** Ghi ai trả một khoản (dùng ở phần Chia tiền, kể cả khoản của đặt chỗ) */
+export async function setExpensePayer(id: string, paidBy: string | undefined) {
+  const e = await db.expenses.get(id);
+  if (!e) return;
+  await db.expenses.update(id, { paidBy });
+  await touchTrip(e.tripId);
 }
 
 export async function deleteExpense(id: string) {

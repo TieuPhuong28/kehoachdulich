@@ -30,6 +30,8 @@ export interface Trip {
   budget?: number;
   /** Ảnh bìa từ máy: data URL JPEG đã nén (khoảng 100 KB). Có thì dùng thay bìa màu */
   coverPhoto?: string;
+  /** Tên từng người đi, để chia tiền. Có thì số người = số tên */
+  members?: string[];
   createdAt: number;
   updatedAt: number;
 }
@@ -148,6 +150,8 @@ export interface Expense {
   stopId?: string;
   /** Tiền của một đặt chỗ (sửa trong form đặt chỗ) */
   bookingId?: string;
+  /** Ai trả khoản này (tên trong trip.members), để chia tiền */
+  paidBy?: string;
   notes?: string;
   createdAt: number;
 }
