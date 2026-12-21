@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { KIND_INFO } from '../components/WishList';
-import type { WishKind } from '../data/db';
+import { KIND_INFO, PHOTO_INFO } from '../components/WishList';
 import { addWish, dayCount, useStops, useTrip, useWishes } from '../data/repo';
 import { AiError, hasAiKey } from '../lib/ai';
-import { locate, suggestIdeas, type AiIdea } from '../lib/aiTravel';
+import { locate, suggestIdeas, type AiIdea, type IdeaKind } from '../lib/aiTravel';
 import { useTripWeather } from '../lib/weather';
 import { NotFound } from './TripForm';
 
-const KINDS: WishKind[] = ['place', 'checkin', 'food'];
+const KINDS: IdeaKind[] = ['place', 'checkin', 'food'];
+const IDEA_INFO: Record<IdeaKind, { icon: string; label: string }> = { ...KIND_INFO, checkin: PHOTO_INFO };
 
 export default function AiIdeas() {
   const { id } = useParams();
@@ -23,7 +23,7 @@ export default function AiIdeas() {
     trip?.destination,
     trip?.place,
   );
-  const [kinds, setKinds] = useState<WishKind[]>(['place', 'checkin', 'food']);
+  const [kinds, setKinds] = useState<IdeaKind[]>(['place', 'checkin', 'food']);
   const [request, setRequest] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -61,7 +61,8 @@ export default function AiIdeas() {
     const loc = idea.kind === 'food' ? undefined : await locate(idea.name, idea, base);
     const where = loc?.found ? loc : undefined;
     await addWish(trip.id, {
-      kind: idea.kind,
+      kind: idea.kind === 'food' ? 'food' : 'place',
+      photo: idea.kind === 'checkin' ? true : undefined,
       name: idea.name.trim(),
       notes: idea.why.trim() || undefined,
       where: idea.kind === 'food' ? idea.where?.trim() || undefined : undefined,
@@ -107,7 +108,7 @@ export default function AiIdeas() {
                     aria-pressed={on}
                     onClick={() => setKinds(on ? kinds.filter((x) => x !== k) : [...kinds, k])}
                   >
-                    {KIND_INFO[k].icon} {KIND_INFO[k].label}
+                    {IDEA_INFO[k].icon} {IDEA_INFO[k].label}
                   </button>
                 );
               })}
@@ -128,7 +129,7 @@ export default function AiIdeas() {
                 const st = state[i.name];
                 return (
                   <li key={i.name}>
-                    <span className="idea-icon">{KIND_INFO[i.kind].icon}</span>
+                    <span className="idea-icon">{IDEA_INFO[i.kind].icon}</span>
                     <span className="wish-text wrap">
                       <b>{i.name}</b>
                       <span className="meta">

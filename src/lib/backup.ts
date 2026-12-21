@@ -1,5 +1,5 @@
 // Sao lưu / khôi phục / gửi chuyến đi bằng file JSON.
-import { normalizeBooking, type Booking, type Expense, type PackingItem, type Stop, type Trip, type Wish } from '../data/db';
+import { normalizeBooking, normalizeWish, type Booking, type Expense, type PackingItem, type Stop, type Trip, type Wish } from '../data/db';
 import { newId } from '../data/repo';
 import { auth, firestore } from './firebase';
 import { doc, writeBatch } from 'firebase/firestore';
@@ -140,7 +140,7 @@ export async function importData(
 
     const rows: Record<Sub, { id: string; tripId: string }[]> = {
       stops: own(data.stops).map((s) => ({ ...s, wishId: relink(s.wishId) })),
-      wishes: own(data.wishes).map((w) => ({ ...w, doneStopId: relink(w.doneStopId) })),
+      wishes: own(data.wishes).map((w) => normalizeWish({ ...w, doneStopId: relink(w.doneStopId), stopId: relink(w.stopId) })),
       bookings: own(data.bookings).map(normalizeBooking),
       expenses: own(data.expenses).map((e) => ({ ...e, stopId: relink(e.stopId), bookingId: relink(e.bookingId) })),
       packingItems: own(data.packingItems),

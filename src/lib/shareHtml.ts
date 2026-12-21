@@ -1,5 +1,6 @@
 // "Trang xem được": một file .html tự chứa (không cần mạng, không cần cài app) để gửi qua Zalo, email…
 // Người nhận mở bằng trình duyệt trên điện thoại là xem được lịch trình. Không kèm mã đặt chỗ, ảnh vé.
+import { timeOrder } from './timeOrder';
 import { isPending, normalizeBooking, type Booking, type Stop, type Trip } from '../data/db';
 import { dateOfDay, dayCount, dayLabel, formatDate, formatMinutes, moneyTotals } from '../data/repo';
 import { slug } from './backup';
@@ -52,7 +53,7 @@ export function buildTripHtml(trip: Trip, stops: Stop[], bookings: Booking[], mo
   ].filter(Boolean);
 
   const dayBlocks = Array.from({ length: days }, (_, d) => {
-    const list = stops.filter((s) => s.day === d).sort((a, b) => a.order - b.order);
+    const list = timeOrder(stops.filter((s) => s.day === d));
     const date = dateOfDay(trip.startDate, d);
     const evs = bookings.filter((b) => b.datetime?.slice(0, 10) === date);
     const note = trip.dayNotes?.[d];

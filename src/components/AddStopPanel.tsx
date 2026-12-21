@@ -12,6 +12,31 @@ interface Candidate {
   lng: number;
   address?: string;
   gmapsUrl?: string;
+  /** Giờ điền sẵn (📍 Tôi đang ở đây: giờ hiện tại) */
+  time?: string;
+  /** Thêm vào là đánh dấu "Đã tới" luôn */
+  visited?: boolean;
+}
+
+const nowHHMM = () => new Date().toTimeString().slice(0, 5);
+
+/** Lấy vị trí hiện tại của máy. Lỗi thì trả câu giải thích dễ hiểu. */
+function currentPosition(): Promise<{ lat: number; lng: number }> {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('Máy này không cho lấy vị trí.'));
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      (e) =>
+        reject(
+          new Error(
+            e.code === e.PERMISSION_DENIED
+              ? 'App chưa được phép lấy vị trí. Trên iPhone: Cài đặt → Quyền riêng tư & Bảo mật → Dịch vụ định vị → Trang web Safari → chọn "Khi dùng". Rồi thử lại.'
+              : 'Chưa lấy được vị trí (sóng GPS yếu?). Ra chỗ thoáng rồi thử lại, hoặc chạm lên bản đồ.',
+          ),
+        ),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    );
+  });
 }
 
 interface Props {
@@ -29,10 +54,28 @@ interface Props {
   onClose: () => void;
   /** Ưu tiên kết quả tìm kiếm quanh điểm đến chính */
   near?: { lat: number; lng: number };
+  /** Ngày đang thêm là hôm nay: hiện nút 📍 Tôi đang ở đây */
+  isToday?: boolean;
 }
 
-export default function AddStopPanel({ tripId, day, dayText, destination, mode, setMode, picked, onPreview, onClose, near }: Props) {
+export default function AddStopPanel({ tripId, day, dayText, destination, mode, setMode, picked, onPreview, onClose, near, isToday }: Props) {
   const [candidate, setCandidate] = useState<Candidate>();
+  const [locating, setLocating] = useState(false);
+  const [locError, setLocError] = useState<string>();
+
+  async function hereNow() {
+    setLocating(true);
+    setLocError(undefined);
+    try {
+      const p = await currentPosition();
+      const r = await reverseGeocode(p.lat, p.lng);
+      choose({ name: r?.name ?? 'Chỗ tôi đang ở', lat: p.lat, lng: p.lng, address: r?.address, time: nowHHMM(), visited: true });
+    } catch (e) {
+      setLocError((e as Error).message);
+    } finally {
+      setLocating(false);
+    }
+  }
 
   // Chạm bản đồ → lấy tên gần đúng của điểm đó
   useEffect(() => {
@@ -75,8 +118,8 @@ export default function AddStopPanel({ tripId, day, dayText, destination, mode, 
             setCandidate(undefined);
             onPreview(undefined);
           }}
-          onSave={async (c, time) => {
-            await addStop(tripId, day, { ...c, time: time || undefined });
+          onSave={async ({ visited, ...c }, time) => {
+            await addStop(tripId, day, { ...c, time: time || undefined, visitedAt: visited ? Date.now() : undefined });
             setCandidate(undefined);
             onPreview(undefined);
             onClose();
@@ -84,6 +127,14 @@ export default function AddStopPanel({ tripId, day, dayText, destination, mode, 
         />
       ) : (
         <>
+          {isToday && (
+            <>
+              <button className="btn here-now" onClick={hereNow} disabled={locating}>
+                {locating ? 'Đang lấy vị trí…' : '📍 Tôi đang ở đây'}
+              </button>
+              {locError && <p className="error small">{locError}</p>}
+            </>
+          )}
           <div className="tabs">
             <button className={mode === 'search' ? 'on' : ''} onClick={() => switchMode('search')}>
               🔎 Tìm
@@ -243,7 +294,7 @@ function ConfirmStop({
   onSave: (c: Candidate, time: string) => Promise<void>;
 }) {
   const [name, setName] = useState(candidate.name);
-  const [time, setTime] = useState('');
+  const [time, setTime] = useState(candidate.time ?? '');
   useEffect(() => setName(candidate.name), [candidate.name]);
 
   return (
@@ -259,6 +310,7 @@ function ConfirmStop({
         <input value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       {candidate.address && <p className="muted small">{candidate.address}</p>}
+      {candidate.visited && <p className="wish-hint small">📍 Vị trí hiện tại của bạn. Thêm vào sẽ đánh dấu ✓ Đã tới luôn.</p>}
       <label>
         Giờ dự kiến (không bắt buộc)
         <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />

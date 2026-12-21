@@ -44,8 +44,8 @@ function describeTrip({ trip, stops, wishes, weather }: TripContext): string {
         (list.length ? list.map((s) => `${s.time ? s.time + ' ' : ''}${s.name}`).join(' → ') : 'chưa có điểm'),
     );
   }
-  const kinds: Record<WishKind, string> = { place: 'điểm đến', food: 'món ăn', checkin: 'chỗ check-in' };
-  if (wishes.length) lines.push(`Danh sách muốn làm: ${wishes.map((w) => `${w.name} (${kinds[w.kind]}${w.done ? ', đã làm' : ''})`).join('; ')}`);
+  const kindOf = (w: Wish) => (w.kind === 'food' ? 'món ăn' : w.photo ? 'chỗ chụp ảnh' : 'điểm đến');
+  if (wishes.length) lines.push(`Danh sách muốn làm: ${wishes.map((w) => `${w.name} (${kindOf(w)}${w.done ? ', đã làm' : ''})`).join('; ')}`);
   if (trip.notes.trim()) lines.push(`Ghi chú của gia đình: ${trip.notes.trim().slice(0, 600)}`);
   return lines.filter(Boolean).join('\n');
 }
@@ -190,8 +190,11 @@ TUYỆT ĐỐI KHÔNG gợi ý lại các điểm đã có sau đây (kể cả 
 
 // ---------- Gợi ý điều muốn làm ----------
 
+/** Loại gợi ý của AI: 'checkin' = chỗ chụp ảnh, thêm vào Muốn làm thành điểm đến 📸 */
+export type IdeaKind = WishKind | 'checkin';
+
 export interface AiIdea {
-  kind: WishKind;
+  kind: IdeaKind;
   name: string;
   why: string;
   where?: string;
@@ -221,8 +224,8 @@ const ideasSchema: Schema = {
   required: ['ideas'],
 };
 
-export async function suggestIdeas(ctx: TripContext, opts: { kinds: WishKind[]; request: string }): Promise<AiIdea[]> {
-  const names: Record<WishKind, string> = { place: 'điểm đến, điểm tham quan', food: 'món ăn đặc sản', checkin: 'chỗ check-in chụp ảnh đẹp' };
+export async function suggestIdeas(ctx: TripContext, opts: { kinds: IdeaKind[]; request: string }): Promise<AiIdea[]> {
+  const names: Record<IdeaKind, string> = { place: 'điểm đến, điểm tham quan', food: 'món ăn đặc sản', checkin: 'chỗ check-in chụp ảnh đẹp' };
   const prompt = `${describeTrip(ctx)}
 
 Gợi ý khoảng 10 ${opts.kinds.map((k) => names[k]).join(', ')} nên thử trong chuyến này, trong bán kính đi lại hợp lý từ nơi đến.

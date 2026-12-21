@@ -852,3 +852,25 @@ button.trip-progress { cursor: pointer; }
 .avatar { flex: 0 0 44px; height: 44px; border-radius: 50%; background: #ccfbf1; color: var(--primary); font-weight: 700; display: grid; place-items: center; font-size: 1.1rem; }
 .account-text { flex: 1; min-width: 0; display: grid; }
 .account-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Muốn làm trong lịch trình: ô tích dưới điểm, đầu ngày, bảng gắn mục */
+.todos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.stops li.stop .todos { width: 100%; padding-left: 36px; margin-top: -2px; }
+.todo {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; padding: 4px 10px 4px 5px;
+  border-radius: 99px; border: 1px solid #fed7aa; background: #fff7ed; color: #9a3412; cursor: pointer;
+}
+.todo.done { background: #dcfce7; border-color: #86efac; color: #166534; text-decoration: line-through; }
+.todo-box {
+  width: 18px; height: 18px; flex: none; border-radius: 50%; border: 1.5px solid currentColor;
+  display: inline-grid; place-items: center; font-size: 0.7rem; font-weight: 700; background: #fff;
+}
+.done > .todo-box, .on > .todo-box { background: #16a34a; border-color: #16a34a; color: #fff; text-decoration: none; }
+.day-todos { display: grid; gap: 8px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 10px 12px; margin: 0 0 6px; }
+.attach-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 45vh; overflow: auto; }
+.attach-list button {
+  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px; border-radius: 10px;
+  border: 1px solid var(--line); background: #fff; color: inherit; font: inherit; cursor: pointer;
+}
+.attach-list button.on { border-color: #86efac; background: #f0fdf4; }
+.btn.here-now { width: 100%; margin-bottom: 8px; border-color: #93c5fd; background: #eff6ff; color: #1d4ed8; font-weight: 600; }

@@ -9,7 +9,7 @@ import { usePlaceSearch } from '../lib/usePlaceSearch';
 import { resolveGoogleMapsLink } from '../lib/gmaps';
 import { NotFound } from './TripForm';
 
-const KINDS: WishKind[] = ['place', 'food', 'checkin'];
+const KINDS: WishKind[] = ['place', 'food'];
 
 interface Place {
   lat: number;
@@ -28,6 +28,7 @@ export default function WishForm() {
   const navigate = useNavigate();
 
   const [kind, setKind] = useState<WishKind>('place');
+  const [photo, setPhoto] = useState(false);
   const [name, setName] = useState('');
   const [where, setWhere] = useState('');
   const [notes, setNotes] = useState('');
@@ -39,6 +40,7 @@ export default function WishForm() {
   useEffect(() => {
     if (!editing || loaded || !wish) return;
     setKind(wish.kind);
+    setPhoto(!!wish.photo);
     setName(wish.name);
     setWhere(wish.where ?? '');
     setNotes(wish.notes ?? '');
@@ -63,6 +65,7 @@ export default function WishForm() {
     if (!n) return setError(kind === 'food' ? 'Hãy nhập tên món.' : 'Hãy nhập tên địa điểm.');
     const input: WishInput = {
       kind,
+      photo: kind === 'place' && photo ? true : undefined,
       name: n,
       notes: notes.trim() || undefined,
       where: kind === 'food' ? where.trim() || undefined : undefined,
@@ -120,10 +123,17 @@ export default function WishForm() {
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={kind === 'food' ? 'Cá suối nướng' : kind === 'checkin' ? 'Cầu kính Bạch Long' : 'Bản Hua Tạt'}
+            placeholder={kind === 'food' ? 'Cá suối nướng' : photo ? 'Cầu kính Bạch Long' : 'Bản Hua Tạt'}
             autoFocus={!editing}
           />
         </label>
+
+        {kind === 'place' && (
+          <label className="check-line">
+            <input type="checkbox" checked={photo} onChange={(e) => setPhoto(e.target.checked)} />
+            <span>📸 Chỗ chụp ảnh, check-in</span>
+          </label>
+        )}
 
         {kind === 'food' ? (
           <label>
