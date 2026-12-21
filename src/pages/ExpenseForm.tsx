@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import MoneyInput from '../components/MoneyInput';
 import type { ExpenseCategory } from '../data/db';
@@ -30,6 +30,10 @@ export default function ExpenseForm() {
   const navigate = useNavigate();
   const [form, setForm] = useState<FormState>();
   const [error, setError] = useState<string>();
+  // Khoá nút Lưu trong lúc đang lưu, tránh bấm hai lần ra hai khoản giống nhau
+  const [saving, setSaving] = useState(false);
+  // State chưa kịp đổi nếu hai lần bấm đến cùng lúc, nên giữ thêm một cờ đổi ngay
+  const savingRef = useRef(false);
 
   useEffect(() => {
     if (form || !trip) return;
@@ -73,21 +77,29 @@ export default function ExpenseForm() {
     if (form.planned === undefined && form.actual === undefined) {
       return setError('Hãy nhập số tiền dự kiến hoặc số tiền đã chi.');
     }
-    await saveExpense(
-      trip.id,
-      {
-        category: form.category,
-        title: form.title.trim() || categoryOf(form.category).label,
-        planned: form.planned,
-        actual: form.actual,
-        day: form.day === '' ? undefined : Number(form.day),
-        stopId: form.stopId || undefined,
-        notes: form.notes.trim() || undefined,
-        paidBy: form.paidBy && trip.members?.includes(form.paidBy) ? form.paidBy : undefined,
-      },
-      editing ? expenseId : undefined,
-    );
-    back();
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await saveExpense(
+        trip.id,
+        {
+          category: form.category,
+          title: form.title.trim() || categoryOf(form.category).label,
+          planned: form.planned,
+          actual: form.actual,
+          day: form.day === '' ? undefined : Number(form.day),
+          stopId: form.stopId || undefined,
+          notes: form.notes.trim() || undefined,
+          paidBy: form.paidBy && trip.members?.includes(form.paidBy) ? form.paidBy : undefined,
+        },
+        editing ? expenseId : undefined,
+      );
+      back();
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   }
 
   async function onDelete() {
@@ -124,7 +136,7 @@ export default function ExpenseForm() {
             Huỷ
           </button>
           <h1>{editing ? 'Sửa khoản tiền' : mode === 'spend' ? 'Vừa chi' : 'Khoản dự kiến'}</h1>
-          <button type="submit" className="btn ghost strong">
+          <button type="submit" className="btn ghost strong" disabled={saving}>
             Lưu
           </button>
         </header>
@@ -208,8 +220,8 @@ export default function ExpenseForm() {
         </label>
 
         {error && <p className="error">{error}</p>}
-        <button className="btn primary" type="submit">
-          Lưu
+        <button className="btn primary" type="submit" disabled={saving}>
+          {saving ? 'Đang lưu…' : 'Lưu'}
         </button>
         {editing && (
           <button className="btn danger" type="button" onClick={onDelete}>

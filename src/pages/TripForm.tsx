@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   copyUndoneWishes,
@@ -42,6 +42,10 @@ export default function TripForm() {
     members: undefined,
   });
   const [error, setError] = useState<string>();
+  // Khoá nút Lưu trong lúc đang lưu, tránh bấm hai lần ra hai chuyến giống nhau
+  const [saving, setSaving] = useState(false);
+  // State chưa kịp đổi nếu hai lần bấm đến cùng lúc, nên giữ thêm một cờ đổi ngay
+  const savingRef = useRef(false);
 
   useEffect(() => {
     if (trip) {
@@ -64,15 +68,23 @@ export default function TripForm() {
     if (form.endDate < form.startDate) return setError('Ngày về phải sau hoặc bằng ngày đi.');
     if (dayCount(form.startDate, form.endDate) > 60) return setError('Chuyến đi dài tối đa 60 ngày.');
     const input = { ...form, name, destination: form.destination.trim(), members: cleanMembers(form.members, form.people ?? 1) };
-    if (editing) {
-      await updateTrip(id, input);
-      navigate(`/trip/${id}`, { replace: true });
-    } else {
-      const newId = await createTrip(input);
-      if (copyFrom && toCopy) {
-        await copyUndoneWishes(copyFrom, newId);
-        navigate(`/trip/${newId}?tab=wish`, { replace: true });
-      } else navigate(`/trip/${newId}`, { replace: true });
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      if (editing) {
+        await updateTrip(id, input);
+        navigate(`/trip/${id}`, { replace: true });
+      } else {
+        const newId = await createTrip(input);
+        if (copyFrom && toCopy) {
+          await copyUndoneWishes(copyFrom, newId);
+          navigate(`/trip/${newId}?tab=wish`, { replace: true });
+        } else navigate(`/trip/${newId}`, { replace: true });
+      }
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   }
 
@@ -209,8 +221,8 @@ export default function TripForm() {
           <textarea value={form.notes} onChange={set('notes')} rows={3} />
         </label>
         {error && <p className="error">{error}</p>}
-        <button className="btn primary" type="submit">
-          {editing ? 'Lưu' : 'Tạo chuyến đi'}
+        <button className="btn primary" type="submit" disabled={saving}>
+          {saving ? 'Đang lưu…' : editing ? 'Lưu' : 'Tạo chuyến đi'}
         </button>
         {editing && (
           <button className="btn danger" type="button" onClick={onDelete}>

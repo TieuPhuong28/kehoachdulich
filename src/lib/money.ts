@@ -2,12 +2,12 @@
 import type { ExpenseCategory } from '../data/db';
 
 export const CATEGORIES: { id: ExpenseCategory; icon: string; label: string; color: string; hint: string }[] = [
-  { id: 'transport', icon: '🚗', label: 'Di chuyển', color: '#2563eb', hint: 'Xăng, vé xe, taxi' },
-  { id: 'lodging', icon: '🏨', label: 'Chỗ ở', color: '#7c3aed', hint: 'Homestay 2 đêm' },
-  { id: 'food', icon: '🍜', label: 'Ăn uống', color: '#ea580c', hint: 'Ăn trưa cá suối' },
-  { id: 'ticket', icon: '🎟️', label: 'Vé tham quan', color: '#0d9488', hint: 'Vé cầu kính' },
-  { id: 'shopping', icon: '🛍️', label: 'Mua sắm', color: '#db2777', hint: 'Đặc sản mang về' },
-  { id: 'other', icon: '📦', label: 'Khác', color: '#64748b', hint: 'Gửi xe, tip…' },
+  { id: 'transport', icon: '🚗', label: 'Di chuyển', color: '#4a86a8', hint: 'Xăng, vé xe, taxi' },
+  { id: 'lodging', icon: '🏨', label: 'Chỗ ở', color: '#2e5f7e', hint: 'Homestay 2 đêm' },
+  { id: 'food', icon: '🍜', label: 'Ăn uống', color: '#3f8c7a', hint: 'Ăn trưa cá suối' },
+  { id: 'ticket', icon: '🎟️', label: 'Vé tham quan', color: '#9c6b12', hint: 'Vé cầu kính' },
+  { id: 'shopping', icon: '🛍️', label: 'Mua sắm', color: '#c5584f', hint: 'Đặc sản mang về' },
+  { id: 'other', icon: '📦', label: 'Khác', color: '#6f8794', hint: 'Gửi xe, tip…' },
 ];
 export const categoryOf = (id: ExpenseCategory) => CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[CATEGORIES.length - 1];
 
