@@ -7,6 +7,7 @@ import { deleteField, doc, writeBatch, type DocumentReference } from 'firebase/f
 import { auth, firestore } from '../lib/firebase';
 import type { Booking, BookingStatus, Expense, ExpenseCategory, PackingItem, Stop, Trip, Wish } from './db';
 import { findRow, getState, rowsOf, useStore, type State, type Sub, type SubRow } from './store';
+import { timeOrder } from '../lib/timeOrder';
 
 export const newId = () => crypto.randomUUID();
 
@@ -116,13 +117,18 @@ function byTrip<K extends Sub, T>(s: State, sub: K, make: (list: SubRow[K][]) =>
 export const useTrips = () =>
   useStore((s) => s.trips && [...s.trips.values()].sort((a, b) => b.startDate.localeCompare(a.startDate)), []);
 
+export { timeOrder };
+
 export const useTrip = (id: string | undefined) => useStore((s) => (id ? s.trips?.get(id) : undefined), [id]);
 
 export const useStops = (tripId: string | undefined) =>
   useStore(
     (s) => {
       if (!tripId) return [];
-      return rowsOf(s, tripId, 'stops')?.sort((a, b) => a.day - b.day || a.order - b.order);
+      const list = rowsOf(s, tripId, 'stops');
+      if (!list) return list;
+      const days = [...new Set(list.map((x) => x.day))].sort((a, b) => a - b);
+      return days.flatMap((d) => timeOrder(list.filter((x) => x.day === d)));
     },
     [tripId],
   );
@@ -184,9 +190,7 @@ export async function deleteTrip(id: string) {
 export type StopInput = Omit<Stop, 'id' | 'tripId' | 'day' | 'order'>;
 
 function dayStops(tripId: string, day: number, exceptId?: string) {
-  return rows(tripId, 'stops')
-    .filter((s) => s.day === day && s.id !== exceptId)
-    .sort((a, b) => a.order - b.order);
+  return timeOrder(rows(tripId, 'stops').filter((s) => s.day === day && s.id !== exceptId));
 }
 
 /** Đánh số lại các điểm trong ngày 0, 1, 2… */
@@ -198,7 +202,10 @@ function renumber(c: Changes, list: Stop[]) {
 
 function addStopTo(c: Changes, tripId: string, day: number, input: StopInput) {
   const id = newId();
-  const order = nextOrder(`s:${tripId}:${day}`, dayStops(tripId, day));
+  // Lưu lại thứ tự đang hiện, để điểm chưa có giờ thêm vào thì nằm cuối ngày
+  const list = dayStops(tripId, day);
+  renumber(c, list);
+  const order = nextOrder(`s:${tripId}:${day}`, list.map((_, i) => ({ order: i })));
   c.setRow('stops', { ...input, id, tripId, day, order });
   c.touch(tripId);
   return id;
@@ -216,6 +223,10 @@ export async function updateStop(id: string, changes: Partial<StopInput>) {
   if (!stop) return;
   const c = new Changes();
   c.updateRow('stops', stop, changes);
+  // Đổi giờ: xếp lại cả ngày theo giờ mới và lưu thứ tự
+  if ('time' in changes && changes.time !== stop.time) {
+    renumber(c, timeOrder(dayStops(stop.tripId, stop.day).map((s) => (s.id === id ? { ...s, time: changes.time } : s))).map((s) => (s.id === id ? stop : s)));
+  }
   c.touch(stop.tripId);
   c.commit();
 }
@@ -227,8 +238,13 @@ export async function deleteStop(id: string) {
   c.deleteRow('stops', stop);
   // Khoản chi vẫn giữ, chỉ bỏ gắn với điểm
   for (const e of rows(stop.tripId, 'expenses')) if (e.stopId === id) c.updateRow('expenses', e, { stopId: undefined });
-  // Mục Muốn làm vẫn giữ, chỉ thành "chưa xếp ngày"
-  for (const w of rows(stop.tripId, 'wishes')) if (w.doneStopId === id) c.updateRow('wishes', w, { doneStopId: undefined });
+  // Mục Muốn làm vẫn giữ, chỉ thành "chưa xếp ngày"; mục định làm ở điểm này thì vẫn ở lại ngày đó
+  for (const w of rows(stop.tripId, 'wishes')) {
+    const ch: Partial<Wish> = {};
+    if (w.doneStopId === id) ch.doneStopId = undefined;
+    if (w.stopId === id) Object.assign(ch, { stopId: undefined, day: stop.day });
+    if (Object.keys(ch).length) c.updateRow('wishes', w, ch);
+  }
   renumber(c, dayStops(stop.tripId, stop.day, id));
   c.touch(stop.tripId);
   c.commit();
@@ -253,7 +269,9 @@ export async function moveStopToDay(id: string, day: number) {
   const stop = findRow('stops', id);
   if (!stop || stop.day === day) return;
   const c = new Changes();
-  const order = nextOrder(`s:${stop.tripId}:${day}`, dayStops(stop.tripId, day));
+  const target = dayStops(stop.tripId, day);
+  renumber(c, target);
+  const order = nextOrder(`s:${stop.tripId}:${day}`, target.map((_, i) => ({ order: i })));
   c.updateRow('stops', stop, { day, order });
   renumber(c, dayStops(stop.tripId, stop.day, id));
   // Khoản chi ở điểm này đi theo điểm sang ngày mới
@@ -316,7 +334,8 @@ export interface WishStats {
   total: number;
   done: number;
   food: number;
-  checkin: number;
+  /** Chỗ chụp ảnh 📸 đã tới (cũng được tính trong place) */
+  photo: number;
   place: number;
 }
 
@@ -324,7 +343,7 @@ export const wishStats = (list: Wish[]): WishStats => ({
   total: list.length,
   done: list.filter((w) => w.done).length,
   food: list.filter((w) => w.done && w.kind === 'food').length,
-  checkin: list.filter((w) => w.done && w.kind === 'checkin').length,
+  photo: list.filter((w) => w.done && w.kind === 'place' && w.photo).length,
   place: list.filter((w) => w.done && w.kind === 'place').length,
 });
 
@@ -414,8 +433,60 @@ export async function scheduleWish(id: string, day: number) {
       address: wish.address,
       gmapsUrl: wish.gmapsUrl,
       wishId: wish.id,
+      kind: wish.photo ? 'photo' : undefined,
     });
   }
+  c.commit();
+}
+
+/** Gắn mục Muốn làm vào một điểm, một ngày, hoặc bỏ gắn (null) */
+export async function attachWish(id: string, target: { stopId: string } | { day: number } | null) {
+  const wish = findRow('wishes', id);
+  if (!wish) return;
+  const c = new Changes();
+  c.updateRow('wishes', wish, {
+    stopId: target && 'stopId' in target ? target.stopId : undefined,
+    day: target && 'day' in target ? target.day : undefined,
+  });
+  c.touch(wish.tripId);
+  c.commit();
+}
+
+/** Ngày đạt cho mục tích nhanh trong lịch trình: đang đi thì hôm nay, không thì ngày của lịch trình */
+function wishDoneDate(tripId: string, day: number) {
+  const trip = getState().trips?.get(tripId);
+  const today = todayISO();
+  if (!trip || (today >= trip.startDate && today <= trip.endDate)) return today;
+  return dateOfDay(trip.startDate, day);
+}
+
+/** Tích / bỏ tích một mục Muốn làm ngay trong lịch trình (không hỏi cảm nhận) */
+export async function tickWish(id: string, done: boolean) {
+  const wish = findRow('wishes', id);
+  if (!wish) return;
+  if (!done) return uncompleteWish(id);
+  const stop = wish.stopId ? findRow('stops', wish.stopId) : undefined;
+  const day = stop?.day ?? wish.day ?? 0;
+  const c = new Changes();
+  c.updateRow('wishes', wish, { done: true, doneAt: wishDoneDate(wish.tripId, day), doneStopId: stop?.id ?? wish.doneStopId });
+  c.touch(wish.tripId);
+  c.commit();
+}
+
+/** Tích món "🍜 Nên ăn" của một điểm: dùng mục Muốn làm cùng tên nếu có, chưa có thì tạo mới (đã ăn) */
+export async function tickStopFood(stopId: string, name: string) {
+  const stop = findRow('stops', stopId);
+  if (!stop) return;
+  const n = name.trim().toLowerCase();
+  const same = rows(stop.tripId, 'wishes').find((w) => w.kind === 'food' && !w.done && w.name.trim().toLowerCase() === n);
+  const c = new Changes();
+  const done = { done: true, doneAt: wishDoneDate(stop.tripId, stop.day), doneStopId: stopId, stopId, day: undefined };
+  if (same) c.updateRow('wishes', same, done);
+  else {
+    const order = nextOrder(`w:${stop.tripId}`, rows(stop.tripId, 'wishes'), 1);
+    c.setRow('wishes', { id: newId(), tripId: stop.tripId, kind: 'food', name: name.trim(), order, ...done });
+  }
+  c.touch(stop.tripId);
   c.commit();
 }
 
@@ -428,8 +499,8 @@ export async function copyUndoneWishes(fromTripId: string, toTripId: string) {
     .sort((a, b) => a.order - b.order)) {
     if (existing.has(w.name.toLowerCase())) continue;
     existing.add(w.name.toLowerCase());
-    const { kind, name, lat, lng, address, gmapsUrl, where, notes } = w;
-    await addWish(toTripId, { kind, name, lat, lng, address, gmapsUrl, where, notes });
+    const { kind, photo, name, lat, lng, address, gmapsUrl, where, notes } = w;
+    await addWish(toTripId, { kind, photo, name, lat, lng, address, gmapsUrl, where, notes });
     n++;
   }
   return n;

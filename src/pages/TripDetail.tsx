@@ -38,6 +38,8 @@ import { formatKm, useLegs, type Leg } from '../lib/travel';
 import { STOP_KINDS, kindOfStop, stopIcon } from '../lib/stopKinds';
 import { iconOf, range, summaryOf, useTripWeather, warningsOf, type DayWeather, type TripWeather } from '../lib/weather';
 import { NotFound } from './TripForm';
+import { DayTodos, StopTodos, WishAttachSheet } from '../components/WishTodos';
+import { setMapHidden, useMapHidden } from '../lib/mapPref';
 
 const TABS = [
   { id: 'plan', label: '📅 Lịch trình' },
@@ -54,6 +56,7 @@ export default function TripDetail() {
   const trip = useTrip(id);
   const [params, setParams] = useSearchParams();
   const tab: Tab = TABS.some((t) => t.id === params.get('tab')) ? (params.get('tab') as Tab) : 'plan';
+  const mapHidden = useMapHidden();
   const stops = useStops(id);
   const wishes = useWishes(id);
   const expenses = useExpenses(id);
@@ -74,7 +77,7 @@ export default function TripDetail() {
   const ended = trip.endDate < todayISO();
 
   return (
-    <div className={`page detail${tab === 'plan' ? ' with-map' : ''}`}>
+    <div className={`page detail${tab === 'plan' && !mapHidden ? ' with-map' : ''}`}>
       <header className="topbar">
         <Link to="/" className="back icon" aria-label="Về danh sách chuyến đi">
           ‹
@@ -262,6 +265,7 @@ function PlanTab({
   const [selectedId, setSelectedId] = useState<string>();
   const [adding, setAdding] = useState<AddMode>();
   const [picked, setPicked] = useState<{ lat: number; lng: number }>();
+  const mapHidden = useMapHidden();
 
   const days = dayCount(trip.startDate, trip.endDate);
   // day = -1: xem cả chuyến
@@ -318,14 +322,22 @@ function PlanTab({
         ))}
       </nav>
 
-      <MapView
-        stops={all ? stops : dayStops}
-        selectedId={selectedId}
-        onSelect={setSelectedId}
-        onPick={adding === 'map' ? (lat, lng) => setPicked({ lat, lng }) : undefined}
-        picked={picked}
-        base={trip.place}
-      />
+      {/* Ẩn bản đồ: chừa nút hiện lại; chọn điểm bằng "Chạm" thì vẫn cần bản đồ */}
+      {mapHidden && adding !== 'map' ? (
+        <button className="map-show" onClick={() => setMapHidden(false)}>
+          🗺️ Hiện bản đồ
+        </button>
+      ) : (
+        <MapView
+          stops={all ? stops : dayStops}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onPick={adding === 'map' ? (lat, lng) => setPicked({ lat, lng }) : undefined}
+          picked={picked}
+          base={trip.place}
+          onHide={() => setMapHidden(true)}
+        />
+      )}
 
       {all ? (
         <AllDays
@@ -351,6 +363,7 @@ function PlanTab({
           onPreview={setPicked}
           onClose={closeAdd}
           near={trip.place ?? (stops[0] ? { lat: stops[0].lat, lng: stops[0].lng } : undefined)}
+          isToday={dateOfDay(trip.startDate, today) === todayISO()}
         />
       ) : (
         <div className="plan-list">
@@ -367,6 +380,7 @@ function PlanTab({
             noPlace={weather.noPlace}
           />
           <DayNote key={`${trip.id}-${today}`} tripId={trip.id} day={today} text={trip.dayNotes?.[today]} />
+          <DayTodos trip={trip} day={today} wishes={wishes} stops={stops} />
           {dayEvents.length > 0 && (
             <ul className="day-events">
               {dayEvents.map((ev) => (
@@ -391,6 +405,9 @@ function PlanTab({
                 <Fragment key={s.id}>
                   {i > 0 && <LegRow leg={legs?.[i - 1]} from={dayStops[i - 1]} to={s} />}
                   <StopRow
+                    trip={trip}
+                    allStops={stops}
+                    wishes={wishes}
                     stop={s}
                     index={i}
                     last={i === dayStops.length - 1}
@@ -606,6 +623,9 @@ function LegRow({ leg, from, to }: { leg?: Leg; from: Stop; to: Stop }) {
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
 
 function StopRow({
+  trip,
+  allStops,
+  wishes,
   stop,
   index,
   last,
@@ -616,6 +636,9 @@ function StopRow({
   selected,
   onSelect,
 }: {
+  trip: Trip;
+  allStops: Stop[];
+  wishes: Wish[];
   stop: Stop;
   index: number;
   last: boolean;
@@ -629,6 +652,7 @@ function StopRow({
   // Giờ đã nằm ở cột bên trái, dòng phụ chỉ còn thời gian ở lại
   const summary = stop.stayMinutes ? `ở ${formatMinutes(stop.stayMinutes)}` : '';
   const [editing, setEditing] = useState(false);
+  const [attaching, setAttaching] = useState(false);
 
   return (
     <li className={`stop${selected ? ' selected' : ''}${stop.visitedAt ? ' visited' : ''}`}>
@@ -665,7 +689,7 @@ function StopRow({
         Chỉ đường
       </a>
       {stop.caution && <div className="tagline warn">⚠ {stop.caution}</div>}
-      {!!stop.foods?.length && <div className="tagline food">🍜 Nên ăn: {stop.foods.join(', ')}</div>}
+      <StopTodos trip={trip} stop={stop} wishes={wishes} />
       {!selected && expenses.length > 0 && <MoneyLine expenses={expenses} started={started} onOpen={onSelect} />}
 
       {/* Bấm vào điểm: chỉ hiện việc hay dùng khi đi; sửa chi tiết nằm trong bảng ⋯ Sửa */}
@@ -691,11 +715,24 @@ function StopRow({
             <Link className="btn" to={`/trip/${stop.tripId}/expense/new?mode=${stop.visitedAt ? 'spend' : 'plan'}&day=${stop.day}&stop=${stop.id}`}>
               {expenses.length ? '💰 + Khoản khác' : '💰 + Chi phí'}
             </Link>
+            <button className="btn" onClick={() => setAttaching(true)}>
+              ⭐ + Muốn làm
+            </button>
             <button className="btn" onClick={() => setEditing(true)}>
               ⋯ Sửa
             </button>
           </div>
         </div>
+      )}
+      {attaching && (
+        <WishAttachSheet
+          trip={trip}
+          wishes={wishes}
+          stops={allStops}
+          target={{ stopId: stop.id }}
+          title={`Muốn làm ở ${stop.name}`}
+          onClose={() => setAttaching(false)}
+        />
       )}
       {editing && (
         <StopEditSheet
@@ -789,12 +826,18 @@ function StopEditSheet({
         <div className="field-group">
           <span className="label">Thứ tự và ngày</span>
           <div className="row wrap">
-            <button className="btn small" disabled={index === 0} onClick={() => moveStop(stop.id, -1)}>
-              ↑ Lên
-            </button>
-            <button className="btn small" disabled={last} onClick={() => moveStop(stop.id, 1)}>
-              ↓ Xuống
-            </button>
+            {stop.time ? (
+              <span className="muted small">Lịch trình xếp theo giờ: đổi giờ để đổi chỗ.</span>
+            ) : (
+              <>
+                <button className="btn small" disabled={index === 0} onClick={() => moveStop(stop.id, -1)}>
+                  ↑ Lên
+                </button>
+                <button className="btn small" disabled={last} onClick={() => moveStop(stop.id, 1)}>
+                  ↓ Xuống
+                </button>
+              </>
+            )}
             {days > 1 && (
               <select
                 className="small-select"

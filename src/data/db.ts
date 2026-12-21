@@ -114,13 +114,16 @@ export interface PackingItem {
   order?: number;
 }
 
-export type WishKind = 'place' | 'food' | 'checkin';
+/** Loại mục Muốn làm. Bản cũ có thêm 'checkin': khi đọc vào được đổi thành 'place' + photo (xem normalizeWish). */
+export type WishKind = 'place' | 'food';
 
-/** Một điều muốn làm trong chuyến đi: điểm đến, món ăn, chỗ check-in. */
+/** Một điều muốn làm trong chuyến đi: điểm đến (có thể là chỗ chụp ảnh 📸) hoặc món ăn. */
 export interface Wish {
   id: string;
   tripId: string;
   kind: WishKind;
+  /** Điểm đến là chỗ chụp ảnh / check-in 📸 */
+  photo?: boolean;
   name: string;
   lat?: number;
   lng?: number;
@@ -137,6 +140,10 @@ export interface Wish {
   doneNote?: string;
   /** Đạt được ở điểm nào trong lịch trình */
   doneStopId?: string;
+  /** Định làm ở điểm này (món ăn, chỗ chụp ảnh gần điểm đó): hiện để tích ngay dưới điểm trong lịch trình */
+  stopId?: string;
+  /** Định làm trong ngày này (0 = ngày đầu) nhưng chưa gắn với điểm nào */
+  day?: number;
 }
 
 export type ExpenseCategory = 'transport' | 'lodging' | 'food' | 'ticket' | 'shopping' | 'other';
@@ -163,4 +170,9 @@ export interface Expense {
   paidBy?: string;
   notes?: string;
   createdAt: number;
+}
+
+/** Đọc một mục Muốn làm từ Firestore hoặc file sao lưu: 'checkin' (bản cũ) thành điểm đến 📸 */
+export function normalizeWish<T extends { kind?: string; photo?: boolean }>(w: T): T {
+  return w.kind === 'checkin' ? { ...w, kind: 'place', photo: true } : w;
 }

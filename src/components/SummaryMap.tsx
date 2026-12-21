@@ -6,7 +6,7 @@ import { weekdayDate } from '../data/repo';
 import { dayColor } from './MapView';
 import { KIND_INFO } from './WishList';
 
-const ACH_ICON: Record<Wish['kind'], string> = { place: '🏆', food: '🍜', checkin: '📸' };
+const achIconOf = (w: Wish) => (w.kind === 'food' ? '🍜' : w.photo ? '📸' : '🏆');
 
 function stopIcon(label: string, color: string) {
   return L.divIcon({
@@ -70,7 +70,7 @@ export default function SummaryMap({ days, achieved, missed }: { days: Stop[][];
         </Marker>
       ))}
       {achieved.map((a) => (
-        <Marker key={`ach-${a.wish.id}`} position={[a.lat, a.lng]} icon={achIcon(ACH_ICON[a.wish.kind])} zIndexOffset={1000}>
+        <Marker key={`ach-${a.wish.id}`} position={[a.lat, a.lng]} icon={achIcon(achIconOf(a.wish))} zIndexOffset={1000}>
           <Popup>
             <b>
               {KIND_INFO[a.wish.kind].done}: {a.wish.name}

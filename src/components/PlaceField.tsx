@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { TripPlace } from '../data/db';
-import { regionOf, reverseGeocode, searchPlaces, type SearchResult } from '../lib/geocode';
+import { regionOf, reverseGeocode, searchSource, type Suggestion } from '../lib/geocode';
+import { usePlaceSearch } from '../lib/usePlaceSearch';
 import { resolveGoogleMapsLink, viewUrl } from '../lib/gmaps';
 
 /**
@@ -14,10 +15,13 @@ export default function PlaceField({
   value?: TripPlace;
   onChange: (place: TripPlace | undefined, region?: string) => void;
 }) {
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
+  const ps = usePlaceSearch();
+  const text = ps.query;
+  const setText = ps.setQuery;
+  const [linkBusy, setBusy] = useState(false);
+  const busy = linkBusy || ps.loading;
   const [msg, setMsg] = useState<string>();
-  const [results, setResults] = useState<SearchResult[]>();
+  const results = ps.results;
 
   async function fromLink(raw: string) {
     setBusy(true);
@@ -35,7 +39,7 @@ export default function PlaceField({
     const near = await reverseGeocode(r.lat, r.lng);
     setBusy(false);
     setMsg(undefined);
-    setText('');
+    ps.clear();
     onChange(
       { name: r.name ?? near?.name ?? 'Điểm đến chính', lat: r.lat, lng: r.lng, address: near?.address, gmapsUrl: r.url },
       near ? regionOf(near.address) : undefined,
@@ -46,18 +50,21 @@ export default function PlaceField({
     const t = raw.trim();
     if (!t) return;
     if (/https?:\/\//.test(t)) return fromLink(t);
-    setBusy(true);
     setMsg(undefined);
-    try {
-      const r = await searchPlaces(t);
-      setResults(r);
-      if (!r.length) setMsg('Không tìm thấy trên OpenStreetMap. Homestay, quán nhỏ thì dán link Google Maps sẽ chính xác hơn.');
-    } catch {
-      setMsg('Không tìm được, kiểm tra mạng rồi thử lại.');
-    } finally {
-      setBusy(false);
-    }
+    await ps.search(t);
   }
+
+  async function choose(s: Suggestion) {
+    const r = await ps.pick(s);
+    if (!r) return;
+    ps.clear();
+    onChange({ name: s.name, lat: r.lat, lng: r.lng, address: r.address }, regionOf(r.address));
+  }
+
+  const notice =
+    msg ??
+    ps.error ??
+    (results && !results.length ? `Không tìm thấy trên ${searchSource()}. Homestay, quán nhỏ thì dán link Google Maps sẽ chính xác hơn.` : undefined);
 
   if (value) {
     return (
@@ -97,6 +104,7 @@ export default function PlaceField({
           }}
           onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), submit())}
           placeholder="Dán link Google Maps hoặc gõ tên"
+          autoComplete="off"
           enterKeyHint="search"
         />
         <button
@@ -119,19 +127,12 @@ export default function PlaceField({
           {busy ? '…' : 'Tìm'}
         </button>
       </div>
-      {msg && <p className="notice">{msg}</p>}
+      {notice && <p className="notice">{notice}</p>}
       {!!results?.length && (
         <ul className="results">
           {results.map((r, i) => (
-            <li key={i}>
-              <button
-                type="button"
-                onClick={() => {
-                  setResults(undefined);
-                  setText('');
-                  onChange({ name: r.name, lat: r.lat, lng: r.lng, address: r.address }, regionOf(r.address));
-                }}
-              >
+            <li key={r.placeId ?? i}>
+              <button type="button" disabled={ps.loading} onClick={() => choose(r)}>
                 <strong>{r.name}</strong>
                 <span className="muted">{r.address}</span>
               </button>

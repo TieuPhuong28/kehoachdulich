@@ -1,11 +1,29 @@
-// Tìm địa điểm theo tên bằng Nominatim (OpenStreetMap), chỉ trong Việt Nam.
-// Chính sách sử dụng: tối đa 1 lượt/giây, nên chỉ gọi khi người dùng bấm "Tìm".
+// Tìm địa điểm theo tên, chỉ trong Việt Nam.
+// Có khoá Goong (VITE_GOONG_API_KEY) thì dùng Goong: dữ liệu Việt Nam sát Google Maps, gợi ý khi gõ.
+// Không có khoá, hoặc Goong lỗi, thì dùng Nominatim (OpenStreetMap). Nominatim cho tối đa
+// 1 lượt/giây và không cho gợi ý khi gõ, nên lúc đó chỉ tìm khi người dùng bấm "Tìm".
+import { goongAutocomplete, goongDetail, goongEnabled, goongReverse, goongUsable } from './goong';
+
+export { goongEnabled, goongUsable };
+/** Nguồn dữ liệu đang dùng, để ghi trong lời nhắc "không tìm thấy" */
+export const searchSource = () => (goongUsable() ? 'Goong' : 'OpenStreetMap');
+
+type LatLng = { lat: number; lng: number };
 
 export interface SearchResult {
   name: string;
   address: string;
   lat: number;
   lng: number;
+}
+
+/** Một dòng gợi ý trong ô tìm. Có placeId (Goong) thì chưa có toạ độ. */
+export interface Suggestion {
+  name: string;
+  address: string;
+  placeId?: string;
+  lat?: number;
+  lng?: number;
 }
 
 interface NominatimItem {
@@ -24,8 +42,8 @@ function throttle(): Promise<void> {
   return mine;
 }
 
-/** near: ưu tiên kết quả quanh điểm này (khoảng 40 km), không loại kết quả ở xa */
-export async function searchPlaces(query: string, signal?: AbortSignal, near?: { lat: number; lng: number }): Promise<SearchResult[]> {
+/** Tìm bằng Nominatim. near: ưu tiên kết quả quanh điểm này (khoảng 40 km), không loại kết quả ở xa */
+async function nominatimSearch(query: string, signal?: AbortSignal, near?: LatLng): Promise<SearchResult[]> {
   const params = new URLSearchParams({
     q: query,
     format: 'jsonv2',
@@ -49,8 +67,57 @@ export async function searchPlaces(query: string, signal?: AbortSignal, near?: {
   }));
 }
 
+/**
+ * Gợi ý địa điểm cho ô tìm kiếm. Có Goong: gợi ý theo từng chữ gõ, chưa có toạ độ
+ * (chọn xong mới gọi resolveSuggestion). Không có Goong: kết quả Nominatim, có sẵn toạ độ.
+ */
+export async function suggestPlaces(query: string, signal?: AbortSignal, near?: LatLng): Promise<Suggestion[]> {
+  if (goongUsable()) {
+    try {
+      return await goongAutocomplete(query, signal, near);
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      /* Goong lỗi (hết lượt, khoá sai): tìm bằng OpenStreetMap */
+    }
+  }
+  return nominatimSearch(query, signal, near);
+}
+
+/** Lấy toạ độ cho một gợi ý */
+export async function resolveSuggestion(s: Suggestion): Promise<SearchResult> {
+  if (s.lat !== undefined && s.lng !== undefined) return { name: s.name, address: s.address, lat: s.lat, lng: s.lng };
+  if (!s.placeId) throw new Error('Gợi ý không có vị trí');
+  const p = await goongDetail(s.placeId);
+  return { ...p, name: s.name, address: s.address || p.address };
+}
+
+/**
+ * Tìm và trả về kết quả có toạ độ (cho AI, thời tiết). Có Goong thì lấy toạ độ
+ * cho tối đa `limit` gợi ý đầu, mỗi gợi ý tốn thêm một lượt gọi.
+ */
+export async function searchPlaces(query: string, signal?: AbortSignal, near?: LatLng, limit = 5): Promise<SearchResult[]> {
+  const list = (await suggestPlaces(query, signal, near)).slice(0, limit);
+  const out: SearchResult[] = [];
+  for (const s of list) {
+    try {
+      out.push(await resolveSuggestion(s));
+    } catch (e) {
+      if (signal?.aborted) throw e;
+    }
+  }
+  return out;
+}
+
 /** Lấy tên gần đúng của một điểm trên bản đồ. Trả về undefined nếu lỗi. */
 export async function reverseGeocode(lat: number, lng: number): Promise<SearchResult | undefined> {
+  if (goongUsable()) {
+    try {
+      const r = await goongReverse(lat, lng);
+      if (r) return r;
+    } catch {
+      /* dùng Nominatim */
+    }
+  }
   try {
     const params = new URLSearchParams({
       lat: String(lat),

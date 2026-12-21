@@ -15,7 +15,7 @@
 | Lưu dữ liệu | ~~Trên trình duyệt (Dexie), không tài khoản~~ → **Firebase** (18/12/2026): đăng nhập email + mật khẩu, Firestore là nơi lưu chính (có bộ nhớ đệm trên máy). Bỏ Dexie, không chuyển dữ liệu cũ |
 | Chia sẻ / đồng bộ | Firestore tự đồng bộ giữa các máy; mời người thân vào chuyến bằng mã. Vẫn giữ xuất – nhập file JSON để sao lưu |
 | Bản đồ | Leaflet + OpenStreetMap (miễn phí, không khoá API); mỗi địa điểm có nút **"Mở trong Google Maps"** để chỉ đường |
-| Thêm địa điểm | Tìm theo tên (Nominatim, giới hạn Việt Nam) · bấm lên bản đồ · dán link Google Maps (link rút gọn: hướng dẫn mở trong Safari rồi copy địa chỉ đầy đủ) |
+| Thêm địa điểm | Tìm theo tên: **Goong** (21/12/2026; gợi ý khi gõ, dữ liệu Việt Nam sát Google Maps, khoá `VITE_GOONG_API_KEY`), không có khoá thì Nominatim · giới hạn Việt Nam · bấm lên bản đồ · dán link Google Maps (link rút gọn: hướng dẫn mở trong Safari rồi copy địa chỉ đầy đủ) |
 | Thời gian di chuyển | OSRM công cộng; lỗi thì ước tính theo khoảng cách; sửa tay được |
 | Triển khai | GitHub Pages (chờ xác nhận) |
 | Cách làm | Claude viết code, người dùng xem và sửa |

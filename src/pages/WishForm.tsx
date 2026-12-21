@@ -4,11 +4,12 @@ import { KIND_INFO } from '../components/WishList';
 import type { WishKind } from '../data/db';
 import { addWish, deleteWish, updateWish, useStops, useTrip, useWish, useWishes, type WishInput } from '../data/repo';
 import { foodSuggestions } from '../lib/foods';
-import { searchPlaces, type SearchResult } from '../lib/geocode';
+import { searchSource, type Suggestion } from '../lib/geocode';
+import { usePlaceSearch } from '../lib/usePlaceSearch';
 import { resolveGoogleMapsLink } from '../lib/gmaps';
 import { NotFound } from './TripForm';
 
-const KINDS: WishKind[] = ['place', 'food', 'checkin'];
+const KINDS: WishKind[] = ['place', 'food'];
 
 interface Place {
   lat: number;
@@ -27,6 +28,7 @@ export default function WishForm() {
   const navigate = useNavigate();
 
   const [kind, setKind] = useState<WishKind>('place');
+  const [photo, setPhoto] = useState(false);
   const [name, setName] = useState('');
   const [where, setWhere] = useState('');
   const [notes, setNotes] = useState('');
@@ -38,6 +40,7 @@ export default function WishForm() {
   useEffect(() => {
     if (!editing || loaded || !wish) return;
     setKind(wish.kind);
+    setPhoto(!!wish.photo);
     setName(wish.name);
     setWhere(wish.where ?? '');
     setNotes(wish.notes ?? '');
@@ -62,6 +65,7 @@ export default function WishForm() {
     if (!n) return setError(kind === 'food' ? 'Hãy nhập tên món.' : 'Hãy nhập tên địa điểm.');
     const input: WishInput = {
       kind,
+      photo: kind === 'place' && photo ? true : undefined,
       name: n,
       notes: notes.trim() || undefined,
       where: kind === 'food' ? where.trim() || undefined : undefined,
@@ -119,10 +123,17 @@ export default function WishForm() {
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={kind === 'food' ? 'Cá suối nướng' : kind === 'checkin' ? 'Cầu kính Bạch Long' : 'Bản Hua Tạt'}
+            placeholder={kind === 'food' ? 'Cá suối nướng' : photo ? 'Cầu kính Bạch Long' : 'Bản Hua Tạt'}
             autoFocus={!editing}
           />
         </label>
+
+        {kind === 'place' && (
+          <label className="check-line">
+            <input type="checkbox" checked={photo} onChange={(e) => setPhoto(e.target.checked)} />
+            <span>📸 Chỗ chụp ảnh, check-in</span>
+          </label>
+        )}
 
         {kind === 'food' ? (
           <label>
@@ -184,26 +195,28 @@ function PlacePicker({
   setName: (n: string) => void;
 }) {
   const [mode, setMode] = useState<'search' | 'link'>('search');
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SearchResult[]>();
-  const [busy, setBusy] = useState(false);
+  const ps = usePlaceSearch();
+  const { query, setQuery, results, loading: busy } = ps;
   const [msg, setMsg] = useState<string>();
 
   async function search() {
     const q = (query || name).trim();
     if (!q) return setMsg('Gõ tên địa điểm để tìm.');
-    setBusy(true);
     setMsg(undefined);
-    try {
-      const r = await searchPlaces(q);
-      setResults(r);
-      if (!r.length) setMsg('Không tìm thấy trên OpenStreetMap. Thử dán link Google Maps.');
-    } catch {
-      setMsg('Không tìm được, kiểm tra mạng rồi thử lại.');
-    } finally {
-      setBusy(false);
-    }
+    await ps.search(q);
   }
+
+  async function choose(s: Suggestion) {
+    const r = await ps.pick(s);
+    if (!r) return;
+    setPlace({ lat: r.lat, lng: r.lng, address: r.address });
+    if (!name.trim()) setName(s.name);
+  }
+
+  const notice =
+    msg ??
+    ps.error ??
+    (mode === 'search' && results && !results.length ? `Không tìm thấy trên ${searchSource()}. Thử dán link Google Maps.` : undefined);
 
   async function fromLink(text: string) {
     setMsg('Đang đọc link…');
@@ -250,6 +263,7 @@ function PlacePicker({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={name || 'Tên địa điểm'}
+            autoComplete="off"
             enterKeyHint="search"
             onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), search())}
           />
@@ -275,18 +289,12 @@ function PlacePicker({
           </button>
         </div>
       )}
-      {msg && <p className="notice">{msg}</p>}
+      {notice && <p className="notice">{notice}</p>}
       {mode === 'search' && !!results?.length && (
         <ul className="results">
           {results.map((r, i) => (
-            <li key={i}>
-              <button
-                type="button"
-                onClick={() => {
-                  setPlace({ lat: r.lat, lng: r.lng, address: r.address });
-                  if (!name.trim()) setName(r.name);
-                }}
-              >
+            <li key={r.placeId ?? i}>
+              <button type="button" disabled={busy} onClick={() => choose(r)}>
                 <strong>{r.name}</strong>
                 <span className="muted">{r.address}</span>
               </button>
