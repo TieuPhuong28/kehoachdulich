@@ -4,7 +4,8 @@ import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap, useMapEvent
 import type { Stop } from '../data/db';
 
 // Mỗi ngày một màu
-export const DAY_COLORS = ['#0f766e', '#c2410c', '#7c3aed', '#0369a1', '#be123c', '#4d7c0f', '#a16207'];
+// Màu từng ngày theo họ màu Dotted Detour (DESIGN.md), đủ đậm để chữ trắng đọc được
+export const DAY_COLORS = ['#4a86a8', '#c5584f', '#3f8c7a', '#9c6b12', '#2e5f7e', '#8c6ba8', '#5e7480'];
 export const dayColor = (day: number) => DAY_COLORS[day % DAY_COLORS.length];
 
 const VIETNAM_CENTER: [number, number] = [16.0, 106.0];
@@ -64,7 +65,7 @@ export default function MapView({ stops, selectedId, onSelect, onPick, picked, b
         <Polyline
           key={d}
           positions={stops.filter((s) => s.day === d).map((s) => [s.lat, s.lng] as [number, number])}
-          pathOptions={{ color: dayColor(d), weight: 3, dashArray: '6 6' }}
+          pathOptions={{ color: dayColor(d), weight: 4, dashArray: '0.1 10', lineCap: 'round' }}
         />
       ))}
       {stops.map((s) => (

@@ -11,6 +11,7 @@ import {
   weekdayDate,
   wishStats,
 } from '../data/repo';
+import { useScrollLock } from '../lib/useScrollLock';
 
 export const KIND_INFO: Record<WishKind, { icon: string; label: string; done: string }> = {
   place: { icon: '📍', label: 'Điểm đến', done: 'Đã tới' },
@@ -197,6 +198,7 @@ function AchievementSheet({
   const [stopId, setStopId] = useState(linked?.id ?? '');
   const [note, setNote] = useState('');
   const info = KIND_INFO[wish.kind];
+  useScrollLock();
 
   async function save() {
     await completeWish(wish.id, { doneAt, doneNote: note.trim() || undefined, doneStopId: stopId || undefined });

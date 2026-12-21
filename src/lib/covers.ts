@@ -9,16 +9,17 @@ export interface Cover {
   photo?: string;
 }
 
+// Tông dịu theo bảng màu Dotted Detour (DESIGN.md)
 export const COVERS: Cover[] = [
-  { id: 'pine', emoji: '🌲', label: 'Rừng thông', from: '#0f766e', to: '#34d399' },
-  { id: 'sea', emoji: '🌊', label: 'Biển', from: '#0369a1', to: '#38bdf8' },
-  { id: 'lantern', emoji: '🏮', label: 'Phố cổ', from: '#be123c', to: '#fb7185' },
-  { id: 'mountain', emoji: '⛰️', label: 'Núi', from: '#4d7c0f', to: '#a3e635' },
-  { id: 'island', emoji: '🏝️', label: 'Đảo', from: '#0e7490', to: '#67e8f9' },
-  { id: 'city', emoji: '🏙️', label: 'Thành phố', from: '#475569', to: '#94a3b8' },
-  { id: 'temple', emoji: '🛕', label: 'Chùa, di tích', from: '#a16207', to: '#fbbf24' },
-  { id: 'food', emoji: '🍜', label: 'Ăn uống', from: '#c2410c', to: '#fb923c' },
-  { id: 'family', emoji: '👨‍👩‍👧', label: 'Gia đình', from: '#7c3aed', to: '#c4b5fd' },
+  { id: 'pine', emoji: '🌲', label: 'Rừng thông', from: '#2f7a68', to: '#7cc9b6' },
+  { id: 'sea', emoji: '🌊', label: 'Biển', from: '#2e5f7e', to: '#7fb6d4' },
+  { id: 'lantern', emoji: '🏮', label: 'Phố cổ', from: '#a8423a', to: '#e3857c' },
+  { id: 'mountain', emoji: '⛰️', label: 'Núi', from: '#4f6b3a', to: '#a9c48a' },
+  { id: 'island', emoji: '🏝️', label: 'Đảo', from: '#2e6f80', to: '#8fd0dc' },
+  { id: 'city', emoji: '🏙️', label: 'Thành phố', from: '#4b6270', to: '#a4b5bd' },
+  { id: 'temple', emoji: '🛕', label: 'Chùa, di tích', from: '#8a6414', to: '#efc265' },
+  { id: 'food', emoji: '🍜', label: 'Ăn uống', from: '#b4552c', to: '#f0a77a' },
+  { id: 'family', emoji: '👨‍👩‍👧', label: 'Gia đình', from: '#6c5590', to: '#c2b2db' },
 ];
 
 /** Chuyến đi chưa chọn bìa thì lấy một bìa cố định theo id. */
