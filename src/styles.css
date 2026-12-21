@@ -470,10 +470,10 @@ html { scrollbar-gutter: stable; }
 .map { position: relative; }
 .map.compact { height: 30vh; min-height: 190px; }
 .map.expanded { height: 62vh; }
+.map-btns { position: absolute; right: 8px; top: 8px; z-index: 1000; display: flex; gap: 6px; }
 .map-btn {
-  position: absolute; right: 8px; top: 8px; z-index: 1000;
   border: 0; border-radius: 99px; padding: 6px 12px; min-height: 34px;
-  background: var(--surface); box-shadow: 0 1px 4px rgb(0 0 0 / 25%); font-size: 0.85rem; font-weight: 600; cursor: pointer;
+  background: var(--surface); box-shadow: var(--shadow-sticker); font-size: 0.85rem; font-weight: 600; cursor: pointer;
 }
 
 /* Nút dễ bấm bằng ngón tay */
@@ -867,6 +867,35 @@ button.trip-progress { cursor: pointer; }
 .account-text { flex: 1; min-width: 0; display: grid; }
 .account-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* Muốn làm trong lịch trình: ô tích dưới điểm, đầu ngày, bảng gắn mục */
+.todos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.stops li.stop .todos { width: 100%; padding-left: 36px; margin-top: -2px; }
+.todo {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; padding: 4px 10px 4px 5px;
+  border-radius: var(--r-pill); border: 1px solid transparent; background: var(--brick-soft); color: var(--brick-ink); cursor: pointer;
+}
+.todo.done { background: var(--mint-soft); color: var(--mint-ink); text-decoration: line-through; }
+.todo-box {
+  width: 18px; height: 18px; flex: none; border-radius: 50%; border: 1.5px solid currentColor;
+  display: inline-grid; place-items: center; font-size: 0.7rem; font-weight: 700; background: var(--surface);
+}
+.done > .todo-box, .on > .todo-box { background: var(--mint); border-color: var(--mint); color: var(--canvas); text-decoration: none; }
+.day-todos { display: grid; gap: 8px; background: var(--butter-soft); border: 0; border-radius: var(--r-polaroid); padding: 10px 12px; margin: 0 0 6px; }
+.attach-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 45vh; overflow: auto; }
+.attach-list button {
+  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px; border-radius: var(--r-control);
+  border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; cursor: pointer;
+}
+.attach-list button.on { border-color: var(--mint); background: var(--mint-soft); }
+.btn.here-now { width: 100%; margin-bottom: 8px; background: var(--lagoon-soft); color: var(--lagoon-deep); font-weight: 700; box-shadow: none; }
+/* Bản đồ đang ẩn: một dòng để hiện lại */
+.map-show {
+  display: block; width: 100%; border: 1px dashed var(--tertiary); background: var(--surface); color: var(--lagoon-deep); border-radius: var(--r-polaroid);
+  padding: 10px 12px; min-height: 44px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+}
+.geo-help { display: grid; gap: 6px; margin-bottom: 8px; }
+.geo-help ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 0.88rem; }
+
 /* ---------- Cảm giác bấm như app (soát theo mobile-design-system, 21/12/2026) ---------- */
 /* Bỏ khối xám mặc định của Safari khi chạm, thay bằng hiệu ứng nhấn riêng bên dưới */
 html { -webkit-tap-highlight-color: transparent; }
@@ -884,183 +913,4 @@ html { -webkit-tap-highlight-color: transparent; }
   .btn:not(:disabled):active { transform: none; }
 }
 
-/* =====================================================================
-   Dotted Detour (21/12/2026): lớp giao diện theo DESIGN.md.
-   Chỉ đổi hình thức; bố cục và tính năng giữ nguyên.
-   ===================================================================== */
-
-/* Khung trang: lề 20pt */
-.page { padding-left: var(--margin); padding-right: var(--margin); }
-
-/* Tiêu đề trang: chữ tròn đậm màu lagoon đậm + một vệt highlighter */
-.topbar h1, .form-bar h1 { font-size: 24px; line-height: 1.15; letter-spacing: -0.01em; }
-.topbar .title h1, .home-title h1 {
-  display: inline-block; max-width: 100%;
-  background: linear-gradient(transparent 58%, var(--highlighter) 58%, var(--highlighter) 92%, transparent 92%);
-  padding: 0 4px; margin-left: -4px;
-}
-.home-title h1 { font-size: 28px; }
-.greeting, .topbar .title .small { color: var(--secondary); font-size: var(--fs-meta); font-weight: 600; }
-.back { color: var(--lagoon-deep); font-weight: 700; }
-
-/* Nhãn nhỏ: bỏ chữ in hoa giãn cách, dùng cỡ meta */
-.section-label, .group-title, h2.sec, .weather-label {
-  text-transform: none; letter-spacing: 0; font-size: var(--fs-meta); font-weight: 700; color: var(--secondary);
-}
-
-/* Thẻ: nền trắng, bo 24pt, không viền, nổi bằng bóng xanh nhạt */
-.card, .booking, .stops li.stop, .weather, .day-head, .notes-box, .notes, .trip-progress, .ad-day,
-.past-list, .welcome, .login-card, .guide-toc, .md-table, .checklist, .wishes, .expenses, .cat-bars,
-.split-card, .timeline, .ai-help, .ai-day, .qf-list, .sheet, .stats div, .memory-stats div, .next-trip {
-  background: var(--surface); border: 0; box-shadow: var(--shadow-card);
-}
-.card, .booking, .weather, .day-head, .notes-box, .trip-progress, .ad-day, .past-list, .guide-toc,
-.md-table, .checklist, .wishes, .expenses, .cat-bars, .split-card, .timeline, .ai-help, .ai-day, .qf-list, .sheet {
-  border-radius: var(--r-card);
-}
-.card { padding: 16px var(--card-padding); }
-.cards { gap: var(--card-gap); }
-.stops { gap: var(--row-gap); }
-.stops li.stop { border-radius: var(--r-polaroid); padding: 10px 12px; }
-.stops li.stop.selected { outline: 2px solid var(--lagoon); outline-offset: 0; }
-.next-trip, .welcome, .login-card { border-radius: var(--r-hero); }
-.stats div, .memory-stats div { border-radius: var(--r-polaroid); }
-.weather.climate { background: var(--surface); border: 1px dashed var(--tertiary); box-shadow: none; }
-.day-head .weather { box-shadow: none; }
-.trip-weather { box-shadow: none; }
-.row-title, .trip-text strong, .stop-text strong, .wish-text b, .etext b, .past-text b, .nt-main b { color: var(--ink); font-weight: 700; }
-
-/* Nút: viên thuốc tròn, chữ đậm */
-.btn {
-  border: 0; border-radius: var(--r-pill); font-weight: 700; color: var(--lagoon-deep);
-  background: var(--surface); box-shadow: var(--shadow-sticker); padding-left: 18px; padding-right: 18px;
-}
-.btn.primary { background: var(--lagoon); color: var(--on-lagoon); box-shadow: var(--shadow-card); }
-.btn.ghost { background: transparent; box-shadow: none; color: var(--lagoon-deep); }
-.btn.danger { color: var(--brick-ink); }
-.btn.ghost.danger { color: var(--brick-ink); }
-.btn.ai { background: var(--lagoon-soft); color: var(--lagoon-deep); box-shadow: none; }
-.btn.add-stop { background: var(--surface); border: 1.5px dashed var(--brick); color: var(--brick-ink); box-shadow: none; }
-/* Nút chính cuối form: cao 60pt như thẻ quy định */
-.form > .btn.primary, .welcome .btn.primary, .login-card .btn.primary {
-  min-height: var(--cta-height); font-size: var(--fs-button);
-}
-.fab {
-  min-height: var(--cta-height); display: inline-flex; align-items: center; padding: 0 30px;
-  background: var(--lagoon); color: var(--on-lagoon); font-size: var(--fs-button); box-shadow: var(--shadow-float);
-}
-
-/* Tab trong chuyến và nút chia đoạn: viên thuốc trắng, mục chọn màu lagoon */
-.tabs, .seg { background: var(--surface); border-radius: var(--r-pill); padding: 4px; box-shadow: var(--shadow-card); }
-.page > .tabs.seg { background: var(--surface); }
-.sheet .tabs, .sheet .seg, .bottom-sheet .seg, .bottom-sheet .tabs { background: var(--canvas); box-shadow: none; }
-.tabs button, .seg button { border-radius: var(--r-pill); color: var(--secondary); font-weight: 600; }
-.tabs button.on, .seg button.on { background: var(--lagoon); color: var(--on-lagoon); box-shadow: none; font-weight: 700; }
-
-/* Nút ngày: thẻ nhỏ bo tròn, ngày đang xem mang màu của ngày */
-.days { gap: 10px; padding: 2px 2px 12px; }
-.days button {
-  border: 0; border-radius: var(--r-polaroid); background: var(--surface); box-shadow: var(--shadow-sticker);
-  padding: 8px 14px; color: var(--ink);
-}
-.days button.on, .days button.on .day-weather, .days button.on .day-money { color: var(--on-day); }
-.days button.is-today:not(.on) { box-shadow: var(--shadow-sticker), inset 0 0 0 2px var(--lagoon); }
-.days button.all-days { border: 1.5px dashed var(--tertiary); box-shadow: none; }
-.days button.all-days.on { background: var(--lagoon-deep); border-color: var(--lagoon-deep); color: var(--canvas); }
-.days button.all-days.on span { color: var(--canvas); }
-.num, .ad-stops .num { color: var(--on-day); }
-.today-dot { background: var(--brick); }
-
-/* Bản đồ: khung bo 26pt, viền trắng 4pt */
-.map { border-radius: var(--r-map); border: 4px solid var(--surface); box-shadow: var(--shadow-card); overflow: hidden; }
-.map-btn { background: var(--surface); color: var(--lagoon-deep); box-shadow: var(--shadow-sticker); min-height: 36px; }
-.pin { border-color: var(--surface); box-shadow: var(--shadow-sticker); }
-.pin.pick { background: var(--brick); }
-.pin.base { background: var(--surface); border-color: var(--lagoon); }
-@media (prefers-color-scheme: dark) {
-  /* Bản đồ sáng quá giữa nền tối: dịu bớt */
-  .leaflet-tile-pane { filter: brightness(0.75) saturate(0.85); }
-}
-/* Đường nối giữa các điểm: chấm tròn đỏ gạch */
-.stops li.leg::before {
-  width: 3px; height: 20px; opacity: 1;
-  background: radial-gradient(circle, var(--brick) 1.5px, transparent 1.8px) center / 3px 8px repeat-y;
-}
-
-/* "Sticker": biểu tượng trong vòng tròn trắng */
-.nt-icon, .bicon, .qf-icon, .cover.mini, .avatar {
-  border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-sticker);
-}
-.eicon { border-radius: 50%; }
-.cover { border-radius: var(--r-photo); }
-
-/* Chip */
-.chip, .pill, .chip-done, .kind-chip, .chip-toggle, .chip-food, .chip-add, .template, .filters button {
-  border-radius: var(--r-pill); font-size: var(--fs-tag); font-weight: 700;
-}
-.chip { background: var(--lagoon-soft); color: var(--lagoon-deep); }
-.chip.gray, .pill.gray { background: var(--canvas); color: var(--secondary); }
-.chip.hot { background: var(--brick-soft); color: var(--brick-ink); }
-.chip.gold { background: var(--butter-soft); color: var(--butter-ink); }
-.chip.money { background: var(--lagoon-soft); color: var(--lagoon-deep); }
-.pill { background: var(--lagoon-soft); color: var(--lagoon-deep); }
-.pill.action { background: var(--surface); color: var(--lagoon-deep); border-color: var(--lagoon); }
-.chip-done { background: var(--mint-soft); color: var(--mint-ink); }
-.chip-food { background: var(--mint-soft); color: var(--mint-ink); }
-.filters button { background: var(--surface); border: 0; box-shadow: var(--shadow-sticker); font-size: var(--fs-chip); color: var(--ink); }
-.filters button.on { background: var(--lagoon); color: var(--on-lagoon); border-color: var(--lagoon); }
-.kind-chip, .chip-toggle { background: var(--surface); border: 1px solid var(--hairline); font-size: var(--fs-chip); }
-.kind-chip.on, .chip-toggle.on { background: var(--lagoon-soft); border-color: var(--lagoon); color: var(--lagoon-deep); }
-.circle { border-color: var(--tertiary); background: var(--surface); color: var(--on-lagoon); }
-.circle.on { background: var(--lagoon); border-color: var(--lagoon); }
-.wishes li.done .wish-text b { color: var(--lagoon-deep); }
-
-/* Băng và thẻ nổi bật: bỏ gradient, dùng mảng màu phẳng của thẻ */
-.summary-banner { background: var(--butter-soft); color: var(--butter-ink); box-shadow: var(--shadow-card); }
-.trophy { background: var(--lagoon); color: var(--on-lagoon); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
-.trophy .bar { background: color-mix(in srgb, var(--on-lagoon) 30%, transparent); }
-.trophy .bar i { background: var(--on-lagoon); }
-.money-card { background: var(--surface); color: var(--ink); border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: var(--card-padding); }
-.money-card p { color: var(--secondary); opacity: 1; }
-.money-cols span { color: var(--secondary); opacity: 1; }
-.money-cols b { color: var(--lagoon-deep); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-.money-cols .left b { color: var(--mint-ink); }
-.money-cols .over b { color: var(--brick-ink); }
-.money-card .bar { background: var(--lagoon-soft); }
-.money-card .bar i { background: var(--lagoon); }
-.money-card .bar.over i { background: var(--brick); }
-.cat-track { background: var(--canvas); height: 12px; }
-.cat-track i { border-radius: var(--r-pill); }
-.cat-track i.plan { background: var(--lagoon-soft); }
-.cat-track i.act { height: 6px; top: 3px; }
-.progress, .tp-bar, .nt-bar { background: var(--lagoon-soft); }
-.todo-banner { border: 0; background: var(--butter-soft); color: var(--butter-ink); box-shadow: var(--shadow-card); }
-.backup-line { border: 0; background: var(--butter-soft); color: var(--butter-ink); }
-.day-total { background: var(--lagoon-soft); color: var(--lagoon-deep); }
-.day-total.empty-total { background: var(--surface); }
-.day-events a { background: var(--surface); box-shadow: var(--shadow-card); border-radius: var(--r-polaroid); }
-.stop-expenses a { background: var(--lagoon-soft); border: 0; color: var(--lagoon-deep); }
-.share-opt { background: var(--lagoon-soft); border: 0; border-radius: var(--r-polaroid); }
-.welcome-tip { background: var(--lagoon-soft); color: var(--lagoon-deep); }
-.guide-body blockquote { background: var(--lagoon-soft); border-left-color: var(--lagoon); border-radius: var(--r-photo); }
-.notice { border-radius: var(--r-polaroid); }
-.notice.info { background: var(--lagoon-soft); color: var(--lagoon-deep); }
-.ach div { background: var(--butter-soft); color: var(--butter-ink); border-radius: var(--r-polaroid); }
-.ach div.off { background: var(--canvas); color: var(--tertiary); }
-.sum-hero { border-radius: var(--r-hero); }
-.nt-badge, .nt-weather { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sticker); }
-.nt-weather small { color: var(--secondary); }
-
-/* Bảng trượt từ dưới lên và menu */
-.sheet-backdrop { background: var(--scrim); }
-.bottom-sheet { background: var(--surface); border-radius: var(--r-hero) var(--r-hero) 0 0; padding-left: var(--margin); padding-right: var(--margin); box-shadow: var(--shadow-float); }
-.grabber { background: var(--hairline); }
-.menu-list { border: 0; border-radius: var(--r-polaroid); background: var(--surface); box-shadow: var(--shadow-float); }
-.menu-list > * { border-radius: var(--r-control); }
-.toast { background: var(--lagoon-deep); color: var(--canvas); box-shadow: var(--shadow-float); }
-.place-picked, .members, .templates-box .template { border-color: var(--hairline); background: var(--surface); }
-.covers .cover.on { border-color: var(--lagoon); }
-
-/* Số tiền, giờ: chữ số đều cột */
-.eamount, .cat-num, .day-stats .stat b, .stats b, .memory-stats b, .split-transfers .amt { font-variant-numeric: tabular-nums; }
-.stats b, .memory-stats b { color: var(--lagoon-deep); }
+/* ==============================================================

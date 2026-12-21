@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Stop, Trip, Wish, WishKind } from '../data/db';
 import {
+  attachWish,
   completeWish,
   dayCount,
   dateOfDay,
@@ -16,9 +17,12 @@ import { useScrollLock } from '../lib/useScrollLock';
 export const KIND_INFO: Record<WishKind, { icon: string; label: string; done: string }> = {
   place: { icon: '📍', label: 'Điểm đến', done: 'Đã tới' },
   food: { icon: '🍜', label: 'Đồ ăn', done: 'Đã ăn' },
-  checkin: { icon: '📸', label: 'Check-in', done: 'Đã check-in' },
 };
-const FILTERS: (WishKind | 'all')[] = ['all', 'place', 'food', 'checkin'];
+/** Điểm đến là chỗ chụp ảnh */
+export const PHOTO_INFO = { icon: '📸', label: 'Chỗ chụp ảnh', done: 'Đã chụp' };
+/** Biểu tượng, nhãn của một mục: điểm đến 📸 dùng PHOTO_INFO */
+export const wishInfo = (w: Pick<Wish, 'kind' | 'photo'>) => (w.kind === 'place' && w.photo ? PHOTO_INFO : KIND_INFO[w.kind]);
+const FILTERS: (WishKind | 'all')[] = ['all', 'place', 'food'];
 
 /** Thanh thành tựu "🏆 5 / 14" */
 export function Trophy({ wishes, compact = false }: { wishes: Wish[]; compact?: boolean }) {
@@ -39,7 +43,6 @@ export function Trophy({ wishes, compact = false }: { wishes: Wish[]; compact?: 
               : `Còn ${[
                   left('place') && `${left('place')} điểm đến`,
                   left('food') && `${left('food')} món ăn`,
-                  left('checkin') && `${left('checkin')} chỗ check-in`,
                 ]
                   .filter(Boolean)
                   .join(', ')}`}
@@ -61,6 +64,8 @@ export default function WishList({ trip, wishes, stops }: { trip: Trip; wishes: 
   // Chưa làm lên trước, đã làm xuống dưới
   shown.sort((a, b) => Number(a.done) - Number(b.done) || a.order - b.order);
   const stopOf = (w: Wish) => stops.find((s) => s.wishId === w.id);
+  /** Ngày đã gắn (mục gắn vào một điểm hoặc cả ngày) */
+  const plannedDay = (w: Wish) => stops.find((s) => s.id === w.stopId)?.day ?? w.day;
 
   function toggle(w: Wish) {
     if (!w.done) {
@@ -88,14 +93,14 @@ export default function WishList({ trip, wishes, stops }: { trip: Trip; wishes: 
       {wishes.length === 0 ? (
         <div className="empty">
           <p>Chưa có điều gì muốn làm.</p>
-          <p className="muted">Thêm điểm muốn tới, món muốn ăn, chỗ muốn check-in. Làm được thì đánh dấu thành tựu 🏆.</p>
+          <p className="muted">Thêm điểm muốn tới, chỗ muốn chụp ảnh 📸, món muốn ăn. Làm được thì đánh dấu thành tựu 🏆.</p>
         </div>
       ) : shown.length === 0 ? (
         <p className="empty muted">Chưa có mục nào loại này.</p>
       ) : (
         <ul className="card wishes">
           {shown.map((w) => {
-            const info = KIND_INFO[w.kind];
+            const info = wishInfo(w);
             const stop = stopOf(w);
             const doneStop = stops.find((s) => s.id === w.doneStopId);
             return (
@@ -121,10 +126,28 @@ export default function WishList({ trip, wishes, stops }: { trip: Trip; wishes: 
                         ]
                           .filter(Boolean)
                           .join(' · ')
-                      : [info.label, w.kind === 'food' ? w.where : !stop && 'chưa xếp ngày'].filter(Boolean).join(' · ')}
+                      : [info.label, w.kind === 'food' ? w.where : !stop && plannedDay(w) === undefined && 'chưa xếp ngày'].filter(Boolean).join(' · ')}
                   </span>
                 </Link>
-                {w.kind !== 'food' &&
+                {(w.kind === 'food' || (!stop && w.lat === undefined && plannedDay(w) !== undefined)) && !w.done ? (
+                  plannedDay(w) !== undefined ? (
+                    <span className="pill">Ngày {plannedDay(w)! + 1}</span>
+                  ) : (
+                    <select
+                      className="pill action pill-select"
+                      value=""
+                      aria-label={`Định ${w.name} vào ngày`}
+                      onChange={(e) => e.target.value !== '' && attachWish(w.id, { day: Number(e.target.value) })}
+                    >
+                      <option value="">+ Xếp</option>
+                      {Array.from({ length: days }, (_, d) => (
+                        <option key={d} value={d}>
+                          Ngày {d + 1}
+                        </option>
+                      ))}
+                    </select>
+                  )
+                ) : w.kind !== 'food' &&
                   (stop ? (
                     <span className="pill">Ngày {stop.day + 1}</span>
                   ) : w.lat === undefined ? (
@@ -193,11 +216,12 @@ function AchievementSheet({
 }) {
   const t = todayISO();
   const inTrip = t >= trip.startDate && t <= trip.endDate;
-  const linked = stops.find((s) => s.wishId === wish.id);
-  const [doneAt, setDoneAt] = useState(inTrip ? t : linked ? dateOfDay(trip.startDate, linked.day) : t);
+  const linked = stops.find((s) => s.wishId === wish.id) ?? stops.find((s) => s.id === wish.stopId);
+  const plannedDay = linked?.day ?? wish.day;
+  const [doneAt, setDoneAt] = useState(inTrip ? t : plannedDay !== undefined ? dateOfDay(trip.startDate, plannedDay) : t);
   const [stopId, setStopId] = useState(linked?.id ?? '');
   const [note, setNote] = useState('');
-  const info = KIND_INFO[wish.kind];
+  const info = wishInfo(wish);
   useScrollLock();
 
   async function save() {

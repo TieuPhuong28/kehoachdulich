@@ -33,7 +33,7 @@ Bấm **+ Chuyến đi mới** (nút xanh ở cuối trang chủ).
 | Ô | Ví dụ | Ghi chú |
 |---|---|---|
 | Tên chuyến đi | Hội An 3 ngày | |
-| 📍 Điểm đến chính | Gõ "Phố cổ Hội An" → **Tìm** → chọn kết quả | Hoặc dán link Google Maps rồi bấm **Dán**. App dùng điểm này cho bản đồ (🏠), thời tiết và ưu tiên kết quả tìm gần đó. Chọn xong, ô **Điểm đến (tên vùng)** tự điền |
+| 📍 Điểm đến chính | Gõ "Phố cổ Hội An" → chọn trong danh sách gợi ý hiện ra (hoặc bấm **Tìm**) | Hoặc dán link Google Maps rồi bấm **Dán**. App dùng điểm này cho bản đồ (🏠), thời tiết và ưu tiên kết quả tìm gần đó. Chọn xong, ô **Điểm đến (tên vùng)** tự điền |
 | Ngày đi, ngày về | 15/01 – 17/01 | App tự chia lịch trình thành Ngày 1, 2, 3 |
 | Số người đi | 2 người | Để tính tiền mỗi người |
 | 👥 Ghi tên từng người | Lan, Minh | Không bắt buộc. Có tên thì tab Chi phí tính được **ai nợ ai** |
@@ -56,12 +56,14 @@ Trang chuyến đi có 4 tab: **📅 Lịch trình · ⭐ Muốn làm · 🎒 Ch
 ### Thêm điểm
 Chọn ngày (Ngày 1, Ngày 2…) → **+ Thêm điểm cho ngày 1**. Có 3 cách tìm chỗ:
 
-- **🔎 Tìm**: gõ tên, ví dụ "Chùa Cầu", rồi chọn kết quả.
+- **🔎 Tìm**: gõ tên, ví dụ "Chùa Cầu". Gợi ý hiện ngay khi đang gõ, ưu tiên các nơi gần điểm đến chính; chọn một dòng là xong.
 - **🔗 Dán link**: dán link Google Maps. Hợp cho homestay, quán nhỏ mà tìm tên không thấy.
   Link rút gọn `maps.app.goo.gl` cũng dùng được. Nếu app không đọc được link: mở link trong Safari, chờ trang tải xong, copy toàn bộ địa chỉ trên thanh địa chỉ rồi dán lại.
 - **👆 Chạm**: chạm thẳng lên bản đồ để chọn vị trí.
 
 Chọn xong, đặt **Giờ dự kiến** (ví dụ 15:00) → **Thêm vào lịch trình**.
+
+Lịch trình **luôn xếp theo giờ**: điểm có giờ tự nằm đúng chỗ, đổi giờ là điểm tự chuyển chỗ. Điểm chưa có giờ đi liền sau điểm đứng trước nó (ví dụ quán cà phê ngay sau hồ); thêm điểm chưa có giờ thì nằm cuối ngày.
 
 ![Tìm "Chùa Cầu" rồi chọn kết quả](public/huong-dan/05-them-diem.jpg)
 ![Không tìm thấy: app gợi ý dán link hoặc chạm bản đồ](public/huong-dan/05b-them-diem-khong-thay.jpg)
@@ -85,18 +87,18 @@ Chạm vào điểm → **⋯ Sửa**. Bảng sửa có:
 - **⚠ Lưu ý**: ví dụ *Vé tham quan phố cổ 120.000đ/người*
 - **🍜 Nên ăn ở đây / gần đây**: ví dụ *Cao lầu*
 - **Ghi chú**
-- **Thứ tự và ngày**: ↑ Lên / ↓ Xuống, hoặc chuyển sang ngày khác
+- **Thứ tự và ngày**: điểm chưa có giờ có ↑ Lên / ↓ Xuống; điểm có giờ thì đổi giờ để đổi chỗ. Chuyển sang ngày khác ở ô bên cạnh
 - **Xem trên Google Maps**, **Xoá điểm này**
 
 Ô **Nên ăn** có sẵn các món trong danh sách Muốn làm: chạm một món là điền xong.
-Bấm **Xong** để đóng. Lưu ý và món ăn hiện ngay dưới tên điểm trong lịch trình.
+Bấm **Xong** để đóng. Lưu ý hiện ngay dưới tên điểm; món **Nên ăn** hiện thành ô tròn, ăn xong chạm vào là tích (món đó cũng thành ✓ trong tab Muốn làm).
 
 ![Bảng ⋯ Sửa của một điểm](public/huong-dan/06-sua-diem.jpg)
 
 ### Các nút khác trong tab
 - **+ Lưu ý trong ngày**: một dòng nhắc cho cả ngày (ví dụ "Mang áo mưa").
 - **Cả chuyến**: xem gọn mọi ngày trên một màn hình.
-- **⤢ Mở rộng**: phóng to bản đồ.
+- **⤢ Mở rộng** (điện thoại): phóng to bản đồ. **✕ Ẩn**: giấu bản đồ cho danh sách rộng hơn; bấm **🗺️ Hiện bản đồ** để hiện lại. App nhớ lựa chọn này cho mọi chuyến.
 - **Chỉ đường**: mở Google Maps chỉ đường tới điểm đó.
 
 ### ✨ Nhờ AI lên lịch
@@ -122,20 +124,21 @@ Bấm **Thêm … điểm vào lịch trình**. Các điểm vào đúng ngày, 
 
 ## 3. Ghi những điều muốn làm (tab ⭐ Muốn làm)
 
-Danh sách "phải làm cho bằng được" của chuyến đi, chia 3 loại: **📍 Điểm đến**, **🍜 Đồ ăn**, **📸 Check-in**.
+Danh sách "phải làm cho bằng được" của chuyến đi, chia 2 loại: **📍 Điểm đến** và **🍜 Đồ ăn**. Chỗ chụp ảnh, check-in là một điểm đến có đánh dấu **📸**.
 
 1. **+ Thêm điều muốn làm** → chọn loại → gõ tên.
-   - Điểm đến: tìm vị trí (ví dụ "Rừng dừa Bảy Mẫu") để sau này xếp được vào lịch trình.
+   - Điểm đến: tìm vị trí (ví dụ "Rừng dừa Bảy Mẫu") để sau này xếp được vào lịch trình. Chỗ để chụp ảnh thì bật ô **📸 Chỗ chụp ảnh, check-in**.
    - Đồ ăn: app gợi ý **món nổi tiếng của vùng** (Hội An: Cao lầu, Mì Quảng, Bánh mì Phượng, Cơm gà…). Chạm một món là thêm ngay.
    - Ghi chú: ai giới thiệu, giá tham khảo, giờ đẹp nhất…
-2. Ở danh sách, mục có vị trí có nút **+ Xếp** để đưa vào một ngày trong lịch trình.
+2. Ở danh sách, nút **+ Xếp** đưa mục vào một ngày: điểm đến có vị trí thành một điểm trong lịch trình; món ăn thì vào khối **⭐ Muốn làm trong ngày** ở đầu ngày đó.
+   Trong lịch trình cũng gắn được: chạm một điểm → **⭐ + Muốn làm** (ví dụ món ăn ở chợ, chỗ chụp ảnh gần hồ), hoặc **+ Muốn làm trong ngày** ở đầu ngày. Mục đã gắn hiện thành ô tròn, làm xong chạm vào là tích.
 3. **✨ Gợi ý**: nhờ AI gợi ý thêm (cần API key như trên).
-   - Ở mục **Muốn gợi ý**, cả 3 loại 📍 Điểm đến · 📸 Check-in · 🍜 Đồ ăn đều **bật sẵn**. Bấm vào một loại là **tắt** loại đó. Muốn chỉ gợi ý món ăn thì tắt hai loại kia.
+   - Ở mục **Muốn gợi ý**, cả 3 loại 📍 Điểm đến · 📸 Chỗ chụp ảnh · 🍜 Đồ ăn đều **bật sẵn**. Bấm vào một loại là **tắt** loại đó. Muốn chỉ gợi ý món ăn thì tắt hai loại kia.
    - Có thể ghi **Yêu cầu thêm**, ví dụ "chỗ ít người, hợp trẻ nhỏ, quán ăn bình dân".
    - **✨ Gợi ý cho mình** → chờ 10–30 giây → mỗi gợi ý có một câu vì sao nên đi, nên ăn. Bấm **+ Thêm** ở mục thích. Muốn xem gợi ý khác thì bấm **↻ Gợi ý khác**.
    - Mục nào AI không tìm được vị trí sẽ có nút **+ Vị trí** trong danh sách Muốn làm. Thêm vị trí (tìm tên hoặc dán link Google Maps) thì mới **+ Xếp** được vào lịch trình.
 
-Thanh trên cùng đếm **🏆 thành tựu**, ví dụ *0 / 6 thành tựu · Còn 2 điểm đến, 3 món ăn, 1 chỗ check-in*.
+Thanh trên cùng đếm **🏆 thành tựu**, ví dụ *0 / 6 thành tựu · Còn 3 điểm đến, 3 món ăn*.
 Mục đã xếp vào lịch có nhãn **Ngày 1**, **Ngày 2**… để biết hôm nào làm.
 
 ![Danh sách Muốn làm của chuyến Hội An](public/huong-dan/07-muon-lam.jpg)
@@ -220,6 +223,10 @@ Khi đến ngày đi, app tự chuyển sang chế độ **Đang đi**.
 Trong lịch trình, chạm vào điểm → **✓ Đã tới**. App ghi giờ tới (ví dụ *Đã tới 15:05*). Bấm nhầm thì chọn **bỏ**.
 Giờ này dùng để dựng hành trình thật trong màn Tổng kết.
 
+Ghé một chỗ ngoài kế hoạch? **+ Thêm điểm** → **📍 Tôi đang ở đây** (chỉ hiện ở ngày hôm nay). App lấy vị trí của máy, đọc tên chỗ đó, điền sẵn giờ hiện tại và đánh dấu **Đã tới** luôn. Lần đầu iPhone sẽ hỏi có cho lấy vị trí không: chọn **Cho phép**.
+
+Món ăn, chỗ chụp ảnh đã gắn vào điểm hoặc vào ngày: làm xong chạm ô tròn ngay trong lịch trình là tích, không cần mở tab Muốn làm.
+
 ![Hai điểm đã tới; điểm đang chọn có nút ✓ Đã tới và 💰 + Chi phí](public/huong-dan/14-da-toi.jpg)
 
 ### Ghi tiền ngay khi chi
@@ -238,7 +245,7 @@ App chúc mừng 🎉, cho ghi ngày, nơi và **cảm nhận** ("Sợi mì dai,
 
 Khi chuyến đã qua, trang chủ chuyển nó xuống mục **Đã đi**. Bấm vào để mở **Tổng kết chuyến đi**:
 
-- Số liệu: **điểm đã tới · km đã đi · món đã ăn · check-in**.
+- Số liệu: **điểm đã tới · km đã đi · món đã ăn · chỗ chụp ảnh**.
 - Bản đồ đường đi từng ngày, có huy hiệu thành tựu; điểm chưa tới có dấu **?**.
 - **Hành trình từng ngày**: giờ tới từng điểm, thời tiết thực tế, tiền đã chi mỗi ngày.
 - **Thành tựu** đạt được (ví dụ 1/3 · 33%).
@@ -257,7 +264,7 @@ Nút **Gửi** ở màn Tổng kết dùng để chia sẻ lại chuyến đi.
 
 ## Mẹo nhỏ
 
-- **Không tìm thấy địa điểm?** Homestay và quán nhỏ thường không có trên OpenStreetMap: dán link Google Maps sẽ chính xác hơn.
+- **Không tìm thấy địa điểm?** Thử gõ thêm tên đường hoặc phường. Homestay và quán rất nhỏ có khi chưa có trên bản đồ: dán link Google Maps sẽ chính xác hơn.
 - **Đổi ngày chuyến** ở **Sửa** (góc trên). Các điểm đi theo "Ngày 1, 2, 3" nên tự dời theo.
 - **Xoá chuyến đi**: **Sửa** → cuối trang **Xoá chuyến đi**.
 - **Dùng trên iPhone và iPad cùng lúc**: dữ liệu không tự đồng bộ. Gửi file từ máy này rồi **Nhập file** ở máy kia.

@@ -14,7 +14,7 @@ import { iconOf, range, useTripWeather } from '../lib/weather';
 import { NotFound } from './TripForm';
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
-const ACH_ICON: Record<Wish['kind'], string> = { place: '🏞️', food: '🍜', checkin: '📸' };
+const achIconOf = (w: Wish) => (w.kind === 'food' ? '🍜' : w.photo ? '📸' : '🏞️');
 
 export default function TripSummary() {
   const { id } = useParams();
@@ -104,7 +104,7 @@ export default function TripSummary() {
           <b>{stats.food}</b>món đã ăn
         </div>
         <div>
-          <b>{stats.checkin}</b>check-in
+          <b>{stats.photo}</b>chỗ chụp ảnh
         </div>
       </div>
 
@@ -162,7 +162,7 @@ export default function TripSummary() {
                         <i style={{ background: dayColor(d) }} />
                         <span className="grow">
                           {s.name}
-                          {badge && ` ${badge.kind === 'checkin' ? '📸' : '🏆'}`}
+                          {badge && ` ${badge.photo ? '📸' : '🏆'}`}
                           {foods.length > 0 && <span className="food"> · 🍜 {foods.map((f) => f.name.toLowerCase()).join(', ')}</span>}
                         </span>
                         <span className="muted small">{s.visitedAt ? clock(s.visitedAt) : 'chưa tới'}</span>
@@ -187,7 +187,7 @@ export default function TripSummary() {
           <div className="ach">
             {[...done, ...undone].map((w) => (
               <div key={w.id} className={w.done ? '' : 'off'} title={w.doneNote}>
-                <b>{w.done ? ACH_ICON[w.kind] : '?'}</b>
+                <b>{w.done ? achIconOf(w) : '?'}</b>
                 {w.name}
               </div>
             ))}

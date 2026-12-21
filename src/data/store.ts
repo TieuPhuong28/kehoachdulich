@@ -10,7 +10,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, onSnapshot, query, where, type Unsubscribe } from 'firebase/firestore';
 import { auth, firestore } from '../lib/firebase';
-import type { Booking, Expense, PackingItem, Stop, Trip, Wish } from './db';
+import { normalizeWish, type Booking, type Expense, type PackingItem, type Stop, type Trip, type Wish } from './db';
 
 export const SUBS = ['stops', 'bookings', 'packingItems', 'wishes', 'expenses'] as const;
 export type Sub = (typeof SUBS)[number];
@@ -64,6 +64,11 @@ function report(what: string) {
   return (e: Error) => console.error(`Không đọc được ${what}:`, e);
 }
 
+/** Sửa dữ liệu bản cũ ngay khi đọc vào */
+function normalizeRow(sub: Sub, row: Record<string, unknown>) {
+  return sub === 'wishes' ? normalizeWish(row) : row;
+}
+
 function setRows(tripId: string, sub: Sub, rows: Map<string, unknown>) {
   const data = new Map(state.data);
   data.set(tripId, { ...data.get(tripId), [sub]: rows });
@@ -77,7 +82,7 @@ function watchSub(tripId: string, sub: Sub, attempt = 0) {
     collection(firestore, 'trips', tripId, sub),
     (snap) => {
       attempt = 0;
-      setRows(tripId, sub, new Map(snap.docs.map((d) => [d.id, { ...d.data(), id: d.id }])));
+      setRows(tripId, sub, new Map(snap.docs.map((d) => [d.id, normalizeRow(sub, { ...d.data(), id: d.id })])));
     },
     (e) => {
       // Chuyến vừa tạo trên máy này mà máy chủ chưa nhận xong thì máy chủ từ chối đọc mục con:

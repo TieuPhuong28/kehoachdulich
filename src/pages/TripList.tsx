@@ -219,7 +219,7 @@ function TripSection({
                           🏆 {ws.done}/{ws.total}
                         </span>
                         {ws.food > 0 && <span className="chip gold">🍜 {ws.food} món</span>}
-                        {ws.checkin > 0 && <span className="chip gold">📸 {ws.checkin}</span>}
+                        {ws.photo > 0 && <span className="chip gold">📸 {ws.photo}</span>}
                       </>
                     )}
                     {moneyText && <span className="chip money">💰 {moneyText}</span>}

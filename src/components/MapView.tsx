@@ -31,6 +31,8 @@ interface Props {
   picked?: { lat: number; lng: number };
   /** 🏠 Điểm đến chính */
   base?: { lat: number; lng: number; name: string };
+  /** Có thì hiện nút ✕ Ẩn bản đồ */
+  onHide?: () => void;
 }
 
 // Điện thoại (bản đồ nằm trên danh sách): bản đồ thu gọn, không kéo được để cuộn trang cho dễ
@@ -46,7 +48,7 @@ function useNarrow() {
   );
 }
 
-export default function MapView({ stops, selectedId, onSelect, onPick, picked, base }: Props) {
+export default function MapView({ stops, selectedId, onSelect, onPick, picked, base, onHide }: Props) {
   const narrow = useNarrow();
   const [expanded, setExpanded] = useState(false);
   const picking = !!onPick;
@@ -94,8 +96,11 @@ export default function MapView({ stops, selectedId, onSelect, onPick, picked, b
       <Interaction active={active} />
       <ClassSync className={cls} />
       <AutoResize />
-      {narrow && !picking && (
-        <MapButton onClick={() => setExpanded((v) => !v)}>{expanded ? '⤡ Thu nhỏ' : '⤢ Mở rộng'}</MapButton>
+      {!picking && (narrow || onHide) && (
+        <div className="map-btns" onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+          {narrow && <MapButton onClick={() => setExpanded((v) => !v)}>{expanded ? '⤡ Thu nhỏ' : '⤢ Mở rộng'}</MapButton>}
+          {onHide && <MapButton onClick={onHide}>✕ Ẩn</MapButton>}
+        </div>
       )}
     </MapContainer>
   );

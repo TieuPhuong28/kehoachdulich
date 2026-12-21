@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { addStop } from '../data/repo';
-import { reverseGeocode, searchPlaces, type SearchResult } from '../lib/geocode';
+import { reverseGeocode, searchSource, type Suggestion } from '../lib/geocode';
+import { usePlaceSearch } from '../lib/usePlaceSearch';
+import { currentPosition, GeoError, type GeoProblem } from '../lib/geo';
 import { parseGoogleMapsLink, resolveGoogleMapsLink } from '../lib/gmaps';
 
 export type AddMode = 'search' | 'link' | 'map';
@@ -11,7 +13,13 @@ interface Candidate {
   lng: number;
   address?: string;
   gmapsUrl?: string;
+  /** Giờ điền sẵn (📍 Tôi đang ở đây: giờ hiện tại) */
+  time?: string;
+  /** Thêm vào là đánh dấu "Đã tới" luôn */
+  visited?: boolean;
 }
+
+const nowHHMM = () => new Date().toTimeString().slice(0, 5);
 
 interface Props {
   tripId: string;
@@ -28,10 +36,28 @@ interface Props {
   onClose: () => void;
   /** Ưu tiên kết quả tìm kiếm quanh điểm đến chính */
   near?: { lat: number; lng: number };
+  /** Ngày đang thêm là hôm nay: hiện nút 📍 Tôi đang ở đây */
+  isToday?: boolean;
 }
 
-export default function AddStopPanel({ tripId, day, dayText, destination, mode, setMode, picked, onPreview, onClose, near }: Props) {
+export default function AddStopPanel({ tripId, day, dayText, destination, mode, setMode, picked, onPreview, onClose, near, isToday }: Props) {
   const [candidate, setCandidate] = useState<Candidate>();
+  const [locating, setLocating] = useState(false);
+  const [locError, setLocError] = useState<GeoProblem>();
+
+  async function hereNow() {
+    setLocating(true);
+    setLocError(undefined);
+    try {
+      const p = await currentPosition();
+      const r = await reverseGeocode(p.lat, p.lng);
+      choose({ name: r?.name ?? 'Chỗ tôi đang ở', lat: p.lat, lng: p.lng, address: r?.address, time: nowHHMM(), visited: true });
+    } catch (e) {
+      setLocError(e instanceof GeoError ? e.problem : { title: 'Không lấy được vị trí.', steps: ['Thử lại sau giây lát.'] });
+    } finally {
+      setLocating(false);
+    }
+  }
 
   // Chạm bản đồ → lấy tên gần đúng của điểm đó
   useEffect(() => {
@@ -74,8 +100,8 @@ export default function AddStopPanel({ tripId, day, dayText, destination, mode, 
             setCandidate(undefined);
             onPreview(undefined);
           }}
-          onSave={async (c, time) => {
-            await addStop(tripId, day, { ...c, time: time || undefined });
+          onSave={async ({ visited, ...c }, time) => {
+            await addStop(tripId, day, { ...c, time: time || undefined, visitedAt: visited ? Date.now() : undefined });
             setCandidate(undefined);
             onPreview(undefined);
             onClose();
@@ -83,6 +109,31 @@ export default function AddStopPanel({ tripId, day, dayText, destination, mode, 
         />
       ) : (
         <>
+          {isToday && (
+            <>
+              <button className="btn here-now" onClick={hereNow} disabled={locating}>
+                {locating ? 'Đang lấy vị trí…' : '📍 Tôi đang ở đây'}
+              </button>
+              {locError && (
+                <div className="notice geo-help" role="alert">
+                  <b>📍 {locError.title}</b>
+                  <ol>
+                    {locError.steps.map((s) => (
+                      <li key={s}>{s}</li>
+                    ))}
+                  </ol>
+                  <div className="row wrap">
+                    <button type="button" className="btn small" onClick={hereNow} disabled={locating}>
+                      Thử lại
+                    </button>
+                    <button type="button" className="btn small" onClick={() => (setLocError(undefined), switchMode('map'))}>
+                      👆 Chạm lên bản đồ
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
           <div className="tabs">
             <button className={mode === 'search' ? 'on' : ''} onClick={() => switchMode('search')}>
               🔎 Tìm
@@ -115,41 +166,45 @@ function SearchTab({
   onSwitch: (m: AddMode) => void;
 }) {
   const resultRef = useRef<HTMLDivElement>(null);
-  const [q, setQ] = useState('');
-  const [results, setResults] = useState<SearchResult[]>();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string>();
+  const ps = usePlaceSearch(near);
+  const results = ps.results;
+  const q = ps.query;
 
-  async function onSubmit(e: FormEvent) {
+  // Bàn phím iPhone che mất kết quả: cuộn cho thấy
+  useEffect(() => {
+    if (results) requestAnimationFrame(() => resultRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  }, [results]);
+
+  function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!q.trim()) return;
-    setLoading(true);
-    setError(undefined);
-    try {
-      setResults(await searchPlaces(q.trim(), undefined, near));
-      // Bàn phím iPhone che mất kết quả: cuộn cho thấy
-      requestAnimationFrame(() => resultRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setLoading(false);
-    }
+    void ps.search();
+  }
+
+  async function choose(s: Suggestion) {
+    const r = await ps.pick(s);
+    if (r) onChoose({ name: s.name, lat: r.lat, lng: r.lng, address: r.address });
   }
 
   return (
     <>
       <form className="inline" onSubmit={onSubmit}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={destination ? `Tên địa điểm ở ${destination}` : 'VD: Hồ Xuân Hương Đà Lạt'} enterKeyHint="search" />
-        <button className="btn primary" disabled={loading}>
-          {loading ? '…' : 'Tìm'}
+        <input
+          value={q}
+          onChange={(e) => ps.setQuery(e.target.value)}
+          placeholder={destination ? `Tên địa điểm ở ${destination}` : 'VD: Hồ Xuân Hương Đà Lạt'}
+          enterKeyHint="search"
+          autoComplete="off"
+        />
+        <button className="btn primary" disabled={ps.loading}>
+          {ps.loading ? '…' : 'Tìm'}
         </button>
       </form>
       <div ref={resultRef} className="search-feedback">
-        {error && <p className="error">{error}</p>}
+        {ps.error && <p className="error">{ps.error}</p>}
         {results && results.length === 0 && (
           <div className="notice not-found">
             <span>
-              Không tìm thấy <b>"{q.trim()}"</b> trên OpenStreetMap. Nơi nhỏ thường chưa có tên trên bản đồ này.
+              Không tìm thấy <b>"{q.trim()}"</b> trên {searchSource()}. Nơi nhỏ thường chưa có tên trên bản đồ này.
             </span>
             <div className="row wrap">
               <button type="button" className="btn small" onClick={() => onSwitch('link')}>
@@ -164,8 +219,8 @@ function SearchTab({
       </div>
       <ul className="results">
         {results?.map((r, i) => (
-          <li key={i}>
-            <button onClick={() => onChoose(r)}>
+          <li key={r.placeId ?? i}>
+            <button onClick={() => choose(r)} disabled={ps.loading}>
               <strong>{r.name}</strong>
               <span className="muted">{r.address}</span>
             </button>
@@ -238,7 +293,7 @@ function ConfirmStop({
   onSave: (c: Candidate, time: string) => Promise<void>;
 }) {
   const [name, setName] = useState(candidate.name);
-  const [time, setTime] = useState('');
+  const [time, setTime] = useState(candidate.time ?? '');
   useEffect(() => setName(candidate.name), [candidate.name]);
 
   return (
@@ -254,6 +309,7 @@ function ConfirmStop({
         <input value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       {candidate.address && <p className="muted small">{candidate.address}</p>}
+      {candidate.visited && <p className="wish-hint small">📍 Vị trí hiện tại của bạn. Thêm vào sẽ đánh dấu ✓ Đã tới luôn.</p>}
       <label>
         Giờ dự kiến (không bắt buộc)
         <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />

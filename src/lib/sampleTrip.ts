@@ -41,7 +41,7 @@ export async function createSampleTrip(today: string): Promise<string> {
   }
   await addWish(id, { kind: 'food', name: 'Bánh căn' });
   await addWish(id, { kind: 'food', name: 'Kem bơ' });
-  await addWish(id, { kind: 'checkin', name: 'Săn mây ở Cầu Đất' });
+  await addWish(id, { kind: 'place', photo: true, name: 'Săn mây ở Cầu Đất' });
   await saveBooking(id, { kind: 'bus', title: 'Xe giường nằm đi Đà Lạt', datetime: `${startDate}T06:00`, status: 'pending' });
   await saveBooking(id, { kind: 'hotel', title: 'Homestay gần hồ Xuân Hương', datetime: startDate, endDate: addDays(startDate, 2), status: 'pending' });
   await saveExpense(id, { category: 'food', title: 'Ăn uống (ước tính)', planned: 1_800_000 });

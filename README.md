@@ -5,6 +5,7 @@
 - Dữ liệu chỉ lưu trên trình duyệt của máy đang dùng (không có máy chủ, không tài khoản).
 - Chuyển dữ liệu sang máy khác hoặc cho người thân: **Gửi chuyến đi** / **Sao lưu tất cả** → AirDrop, Zalo, Lưu vào Tệp; bên nhận bấm **Nhập file**.
 - Bản đồ: OpenStreetMap; nút **Chỉ đường** mở Google Maps.
+- Tìm địa điểm: Goong (dữ liệu Việt Nam sát Google Maps, gợi ý ngay khi gõ) nếu có khoá; không có khoá thì tìm bằng OpenStreetMap.
 
 ## Chạy trên máy tính
 
@@ -41,6 +42,16 @@ npm run test:rules
 
 Thử trên iPhone cùng mạng Wi-Fi: chạy `npm run dev -- --host` rồi mở địa chỉ `Network` hiện ra trên Safari.
 
+## Khoá Goong (tìm địa điểm)
+
+Không bắt buộc, nhưng tìm quán ăn, homestay, địa chỉ sẽ khớp Google Maps hơn nhiều.
+
+1. Đăng ký ở [account.goong.io](https://account.goong.io), vào **Keys** → tạo một **API Key** (không cần Map Key).
+2. Ở thẻ **Giới hạn** của khoá, thêm tên miền của app, ví dụ `http*://tenban.github.io/*` và `http*://localhost:*/*`. Khoá nằm trong app nên ai mở app cũng thấy được; giới hạn tên miền để người khác không dùng ké.
+3. Chạy trên máy: thêm `VITE_GOONG_API_KEY=<khoá>` vào file `.env`. Đưa lên GitHub Pages: thêm biến `VITE_GOONG_API_KEY` ở **Settings → Secrets and variables → Actions → Variables**.
+
+Gói miễn phí khoảng 30.000 lượt/tháng (xem [goong.io/pricing](https://goong.io/pricing)). Mỗi lần gõ tìm tốn 1 lượt, chọn một kết quả tốn thêm 1 lượt. Khoá sai hoặc hết lượt thì app tự quay về tìm bằng OpenStreetMap.
+
 ## Đưa lên GitHub Pages
 
 1. Tạo một repository trên GitHub và đẩy mã nguồn lên nhánh `main`.
@@ -59,7 +70,9 @@ src/
   data/db.ts          Khai báo cơ sở dữ liệu (IndexedDB qua Dexie)
   data/repo.ts        Mọi thao tác đọc/ghi. Muốn lưu lên mây sau này thì sửa ở đây
   lib/gmaps.ts        Đọc toạ độ từ link Google Maps, tạo link chỉ đường
-  lib/geocode.ts      Tìm địa điểm theo tên (Nominatim, chỉ trong Việt Nam)
+  lib/geocode.ts      Tìm địa điểm theo tên, chỉ trong Việt Nam (Goong, dự phòng Nominatim)
+  lib/goong.ts        Gọi Goong: gợi ý khi gõ, toạ độ của gợi ý, tên của một điểm
+  lib/usePlaceSearch.ts  Hook cho các ô tìm địa điểm
   lib/backup.ts       Xuất / nhập file JSON
   components/         Bản đồ, bảng thêm điểm
   pages/              Danh sách chuyến đi, form chuyến đi, trang lịch trình
