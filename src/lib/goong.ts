@@ -51,7 +51,8 @@ export async function goongAutocomplete(input: string, signal?: AbortSignal, nea
     const data = await call<{ predictions?: Prediction[] }>('place/autocomplete', params, signal);
     return (data.predictions ?? []).map((p) => ({
       name: p.structured_formatting?.main_text || p.description.split(',')[0],
-      address: p.description,
+      // Dòng phụ chỉ là địa chỉ (description lặp lại tên ở đầu)
+      address: p.structured_formatting?.secondary_text || p.description,
       placeId: p.place_id,
     }));
   };

@@ -37,7 +37,7 @@ describe('tìm địa điểm bằng Goong', () => {
     const g = await load('k');
     const calls = mockFetch(() => ({ status: 'OK', predictions: [prediction] }));
     const r = await g.suggestPlaces('ho xuan huong', undefined, { lat: 11.94, lng: 108.44 });
-    expect(r).toEqual([{ name: 'Hồ Xuân Hương', address: prediction.description, placeId: 'abc' }]);
+    expect(r).toEqual([{ name: 'Hồ Xuân Hương', address: 'Phường 1, Đà Lạt, Lâm Đồng', placeId: 'abc' }]);
     expect(calls[0].pathname).toBe('/v2/place/autocomplete');
     expect(calls[0].searchParams.get('api_key')).toBe('k');
     expect(calls[0].searchParams.get('location')).toBe('11.94000,108.44000');
