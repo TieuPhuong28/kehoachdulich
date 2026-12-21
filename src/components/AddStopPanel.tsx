@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { addStop } from '../data/repo';
 import { reverseGeocode, searchSource, type Suggestion } from '../lib/geocode';
 import { usePlaceSearch } from '../lib/usePlaceSearch';
+import { currentPosition, GeoError, type GeoProblem } from '../lib/geo';
 import { parseGoogleMapsLink, resolveGoogleMapsLink } from '../lib/gmaps';
 
 export type AddMode = 'search' | 'link' | 'map';
@@ -19,25 +20,6 @@ interface Candidate {
 }
 
 const nowHHMM = () => new Date().toTimeString().slice(0, 5);
-
-/** Lấy vị trí hiện tại của máy. Lỗi thì trả câu giải thích dễ hiểu. */
-function currentPosition(): Promise<{ lat: number; lng: number }> {
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) return reject(new Error('Máy này không cho lấy vị trí.'));
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      (e) =>
-        reject(
-          new Error(
-            e.code === e.PERMISSION_DENIED
-              ? 'App chưa được phép lấy vị trí. Trên iPhone: Cài đặt → Quyền riêng tư & Bảo mật → Dịch vụ định vị → Trang web Safari → chọn "Khi dùng". Rồi thử lại.'
-              : 'Chưa lấy được vị trí (sóng GPS yếu?). Ra chỗ thoáng rồi thử lại, hoặc chạm lên bản đồ.',
-          ),
-        ),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
-    );
-  });
-}
 
 interface Props {
   tripId: string;
@@ -61,7 +43,7 @@ interface Props {
 export default function AddStopPanel({ tripId, day, dayText, destination, mode, setMode, picked, onPreview, onClose, near, isToday }: Props) {
   const [candidate, setCandidate] = useState<Candidate>();
   const [locating, setLocating] = useState(false);
-  const [locError, setLocError] = useState<string>();
+  const [locError, setLocError] = useState<GeoProblem>();
 
   async function hereNow() {
     setLocating(true);
@@ -71,7 +53,7 @@ export default function AddStopPanel({ tripId, day, dayText, destination, mode, 
       const r = await reverseGeocode(p.lat, p.lng);
       choose({ name: r?.name ?? 'Chỗ tôi đang ở', lat: p.lat, lng: p.lng, address: r?.address, time: nowHHMM(), visited: true });
     } catch (e) {
-      setLocError((e as Error).message);
+      setLocError(e instanceof GeoError ? e.problem : { title: 'Không lấy được vị trí.', steps: ['Thử lại sau giây lát.'] });
     } finally {
       setLocating(false);
     }
@@ -132,7 +114,24 @@ export default function AddStopPanel({ tripId, day, dayText, destination, mode, 
               <button className="btn here-now" onClick={hereNow} disabled={locating}>
                 {locating ? 'Đang lấy vị trí…' : '📍 Tôi đang ở đây'}
               </button>
-              {locError && <p className="error small">{locError}</p>}
+              {locError && (
+                <div className="notice geo-help" role="alert">
+                  <b>📍 {locError.title}</b>
+                  <ol>
+                    {locError.steps.map((s) => (
+                      <li key={s}>{s}</li>
+                    ))}
+                  </ol>
+                  <div className="row wrap">
+                    <button type="button" className="btn small" onClick={hereNow} disabled={locating}>
+                      Thử lại
+                    </button>
+                    <button type="button" className="btn small" onClick={() => (setLocError(undefined), switchMode('map'))}>
+                      👆 Chạm lên bản đồ
+                    </button>
+                  </div>
+                </div>
+              )}
             </>
           )}
           <div className="tabs">

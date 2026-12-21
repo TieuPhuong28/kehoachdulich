@@ -98,7 +98,7 @@ Bấm **Xong** để đóng. Lưu ý hiện ngay dưới tên điểm; món **N�
 ### Các nút khác trong tab
 - **+ Lưu ý trong ngày**: một dòng nhắc cho cả ngày (ví dụ "Mang áo mưa").
 - **Cả chuyến**: xem gọn mọi ngày trên một màn hình.
-- **⤢ Mở rộng**: phóng to bản đồ.
+- **⤢ Mở rộng** (điện thoại): phóng to bản đồ. **✕ Ẩn**: giấu bản đồ cho danh sách rộng hơn; bấm **🗺️ Hiện bản đồ** để hiện lại. App nhớ lựa chọn này cho mọi chuyến.
 - **Chỉ đường**: mở Google Maps chỉ đường tới điểm đó.
 
 ### ✨ Nhờ AI lên lịch

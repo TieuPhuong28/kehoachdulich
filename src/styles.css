@@ -458,8 +458,8 @@ html { scrollbar-gutter: stable; }
 .map { position: relative; }
 .map.compact { height: 30vh; min-height: 190px; }
 .map.expanded { height: 62vh; }
+.map-btns { position: absolute; right: 8px; top: 8px; z-index: 1000; display: flex; gap: 6px; }
 .map-btn {
-  position: absolute; right: 8px; top: 8px; z-index: 1000;
   border: 0; border-radius: 99px; padding: 6px 12px; min-height: 34px;
   background: #ffffffee; box-shadow: 0 1px 4px rgb(0 0 0 / 25%); font-size: 0.85rem; font-weight: 600; cursor: pointer;
 }
@@ -874,3 +874,10 @@ button.trip-progress { cursor: pointer; }
 }
 .attach-list button.on { border-color: #86efac; background: #f0fdf4; }
 .btn.here-now { width: 100%; margin-bottom: 8px; border-color: #93c5fd; background: #eff6ff; color: #1d4ed8; font-weight: 600; }
+/* Bản đồ đang ẩn: một dòng để hiện lại */
+.map-show {
+  display: block; width: 100%; border: 1px dashed #94a3b8; background: #f8fafc; color: #334155; border-radius: var(--radius);
+  padding: 10px 12px; min-height: 44px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+}
+.geo-help { display: grid; gap: 6px; margin-bottom: 8px; }
+.geo-help ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 0.88rem; }

@@ -39,6 +39,7 @@ import { STOP_KINDS, kindOfStop, stopIcon } from '../lib/stopKinds';
 import { iconOf, range, summaryOf, useTripWeather, warningsOf, type DayWeather, type TripWeather } from '../lib/weather';
 import { NotFound } from './TripForm';
 import { DayTodos, StopTodos, WishAttachSheet } from '../components/WishTodos';
+import { setMapHidden, useMapHidden } from '../lib/mapPref';
 
 const TABS = [
   { id: 'plan', label: '📅 Lịch trình' },
@@ -55,6 +56,7 @@ export default function TripDetail() {
   const trip = useTrip(id);
   const [params, setParams] = useSearchParams();
   const tab: Tab = TABS.some((t) => t.id === params.get('tab')) ? (params.get('tab') as Tab) : 'plan';
+  const mapHidden = useMapHidden();
   const stops = useStops(id);
   const wishes = useWishes(id);
   const expenses = useExpenses(id);
@@ -75,7 +77,7 @@ export default function TripDetail() {
   const ended = trip.endDate < todayISO();
 
   return (
-    <div className={`page detail${tab === 'plan' ? ' with-map' : ''}`}>
+    <div className={`page detail${tab === 'plan' && !mapHidden ? ' with-map' : ''}`}>
       <header className="topbar">
         <Link to="/" className="back icon" aria-label="Về danh sách chuyến đi">
           ‹
@@ -263,6 +265,7 @@ function PlanTab({
   const [selectedId, setSelectedId] = useState<string>();
   const [adding, setAdding] = useState<AddMode>();
   const [picked, setPicked] = useState<{ lat: number; lng: number }>();
+  const mapHidden = useMapHidden();
 
   const days = dayCount(trip.startDate, trip.endDate);
   // day = -1: xem cả chuyến
@@ -319,14 +322,22 @@ function PlanTab({
         ))}
       </nav>
 
-      <MapView
-        stops={all ? stops : dayStops}
-        selectedId={selectedId}
-        onSelect={setSelectedId}
-        onPick={adding === 'map' ? (lat, lng) => setPicked({ lat, lng }) : undefined}
-        picked={picked}
-        base={trip.place}
-      />
+      {/* Ẩn bản đồ: chừa nút hiện lại; chọn điểm bằng "Chạm" thì vẫn cần bản đồ */}
+      {mapHidden && adding !== 'map' ? (
+        <button className="map-show" onClick={() => setMapHidden(false)}>
+          🗺️ Hiện bản đồ
+        </button>
+      ) : (
+        <MapView
+          stops={all ? stops : dayStops}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onPick={adding === 'map' ? (lat, lng) => setPicked({ lat, lng }) : undefined}
+          picked={picked}
+          base={trip.place}
+          onHide={() => setMapHidden(true)}
+        />
+      )}
 
       {all ? (
         <AllDays
