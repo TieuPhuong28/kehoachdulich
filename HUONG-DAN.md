@@ -33,7 +33,7 @@ Bấm **+ Chuyến đi mới** (nút xanh ở cuối trang chủ).
 | Ô | Ví dụ | Ghi chú |
 |---|---|---|
 | Tên chuyến đi | Hội An 3 ngày | |
-| 📍 Điểm đến chính | Gõ "Phố cổ Hội An" → **Tìm** → chọn kết quả | Hoặc dán link Google Maps rồi bấm **Dán**. App dùng điểm này cho bản đồ (🏠), thời tiết và ưu tiên kết quả tìm gần đó. Chọn xong, ô **Điểm đến (tên vùng)** tự điền |
+| 📍 Điểm đến chính | Gõ "Phố cổ Hội An" → chọn trong danh sách gợi ý hiện ra (hoặc bấm **Tìm**) | Hoặc dán link Google Maps rồi bấm **Dán**. App dùng điểm này cho bản đồ (🏠), thời tiết và ưu tiên kết quả tìm gần đó. Chọn xong, ô **Điểm đến (tên vùng)** tự điền |
 | Ngày đi, ngày về | 15/01 – 17/01 | App tự chia lịch trình thành Ngày 1, 2, 3 |
 | Số người đi | 2 người | Để tính tiền mỗi người |
 | 👥 Ghi tên từng người | Lan, Minh | Không bắt buộc. Có tên thì tab Chi phí tính được **ai nợ ai** |
@@ -56,7 +56,7 @@ Trang chuyến đi có 4 tab: **📅 Lịch trình · ⭐ Muốn làm · 🎒 Ch
 ### Thêm điểm
 Chọn ngày (Ngày 1, Ngày 2…) → **+ Thêm điểm cho ngày 1**. Có 3 cách tìm chỗ:
 
-- **🔎 Tìm**: gõ tên, ví dụ "Chùa Cầu", rồi chọn kết quả.
+- **🔎 Tìm**: gõ tên, ví dụ "Chùa Cầu". Gợi ý hiện ngay khi đang gõ, ưu tiên các nơi gần điểm đến chính; chọn một dòng là xong.
 - **🔗 Dán link**: dán link Google Maps. Hợp cho homestay, quán nhỏ mà tìm tên không thấy.
   Link rút gọn `maps.app.goo.gl` cũng dùng được. Nếu app không đọc được link: mở link trong Safari, chờ trang tải xong, copy toàn bộ địa chỉ trên thanh địa chỉ rồi dán lại.
 - **👆 Chạm**: chạm thẳng lên bản đồ để chọn vị trí.
@@ -257,7 +257,7 @@ Nút **Gửi** ở màn Tổng kết dùng để chia sẻ lại chuyến đi.
 
 ## Mẹo nhỏ
 
-- **Không tìm thấy địa điểm?** Homestay và quán nhỏ thường không có trên OpenStreetMap: dán link Google Maps sẽ chính xác hơn.
+- **Không tìm thấy địa điểm?** Thử gõ thêm tên đường hoặc phường. Homestay và quán rất nhỏ có khi chưa có trên bản đồ: dán link Google Maps sẽ chính xác hơn.
 - **Đổi ngày chuyến** ở **Sửa** (góc trên). Các điểm đi theo "Ngày 1, 2, 3" nên tự dời theo.
 - **Xoá chuyến đi**: **Sửa** → cuối trang **Xoá chuyến đi**.
 - **Dùng trên iPhone và iPad cùng lúc**: dữ liệu không tự đồng bộ. Gửi file từ máy này rồi **Nhập file** ở máy kia.

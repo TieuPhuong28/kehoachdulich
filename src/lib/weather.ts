@@ -285,7 +285,7 @@ async function placeOf(destination: string): Promise<Point | undefined> {
   const key = 'geo:' + destination.trim().toLowerCase();
   const saved = localStorage.getItem(key);
   if (saved) return saved === 'none' ? undefined : JSON.parse(saved);
-  const [first] = await searchPlaces(destination);
+  const [first] = await searchPlaces(destination, undefined, undefined, 1);
   const p = first ? { lat: first.lat, lng: first.lng } : undefined;
   localStorage.setItem(key, p ? JSON.stringify(p) : 'none');
   return p;

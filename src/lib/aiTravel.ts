@@ -247,12 +247,12 @@ export interface Located {
   lat: number;
   lng: number;
   address?: string;
-  /** true = tìm thấy trên OpenStreetMap; false = dùng toạ độ AI ước đoán */
+  /** true = tìm thấy trên bản đồ (Goong hoặc OpenStreetMap); false = dùng toạ độ AI ước đoán */
   found: boolean;
 }
 
 /**
- * Tìm vị trí của một địa điểm AI gợi ý: tra OpenStreetMap quanh toạ độ AI đưa ra (hoặc điểm đến chính).
+ * Tìm vị trí của một địa điểm AI gợi ý: tra bản đồ quanh toạ độ AI đưa ra (hoặc điểm đến chính).
  * Nhận kết quả trong vòng 25 km; không có thì dùng toạ độ AI ước đoán (nếu có).
  */
 export async function locate(name: string, guess?: { lat?: number; lng?: number }, base?: { lat: number; lng: number }): Promise<Located | undefined> {
@@ -262,7 +262,7 @@ export async function locate(name: string, guess?: { lat?: number; lng?: number 
   const queries = [...new Set([name, name.split(/\s+(?:hoặc|hay)\s+|\s*\/\s*|\s*\(/i)[0]].map((q) => q.trim()).filter(Boolean))];
   for (const q of queries) {
     try {
-      const results = await searchPlaces(q, undefined, anchor);
+      const results = await searchPlaces(q, undefined, anchor, 3);
       const near = anchor
         ? results.map((r) => ({ r, d: km(anchor, r) })).filter((x) => x.d <= 25).sort((a, b) => a.d - b.d)[0]?.r
         : results[0];

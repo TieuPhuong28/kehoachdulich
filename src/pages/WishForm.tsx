@@ -4,7 +4,8 @@ import { KIND_INFO } from '../components/WishList';
 import type { WishKind } from '../data/db';
 import { addWish, deleteWish, updateWish, useStops, useTrip, useWish, useWishes, type WishInput } from '../data/repo';
 import { foodSuggestions } from '../lib/foods';
-import { searchPlaces, type SearchResult } from '../lib/geocode';
+import { searchSource, type Suggestion } from '../lib/geocode';
+import { usePlaceSearch } from '../lib/usePlaceSearch';
 import { resolveGoogleMapsLink } from '../lib/gmaps';
 import { NotFound } from './TripForm';
 
@@ -184,26 +185,28 @@ function PlacePicker({
   setName: (n: string) => void;
 }) {
   const [mode, setMode] = useState<'search' | 'link'>('search');
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SearchResult[]>();
-  const [busy, setBusy] = useState(false);
+  const ps = usePlaceSearch();
+  const { query, setQuery, results, loading: busy } = ps;
   const [msg, setMsg] = useState<string>();
 
   async function search() {
     const q = (query || name).trim();
     if (!q) return setMsg('Gõ tên địa điểm để tìm.');
-    setBusy(true);
     setMsg(undefined);
-    try {
-      const r = await searchPlaces(q);
-      setResults(r);
-      if (!r.length) setMsg('Không tìm thấy trên OpenStreetMap. Thử dán link Google Maps.');
-    } catch {
-      setMsg('Không tìm được, kiểm tra mạng rồi thử lại.');
-    } finally {
-      setBusy(false);
-    }
+    await ps.search(q);
   }
+
+  async function choose(s: Suggestion) {
+    const r = await ps.pick(s);
+    if (!r) return;
+    setPlace({ lat: r.lat, lng: r.lng, address: r.address });
+    if (!name.trim()) setName(s.name);
+  }
+
+  const notice =
+    msg ??
+    ps.error ??
+    (mode === 'search' && results && !results.length ? `Không tìm thấy trên ${searchSource()}. Thử dán link Google Maps.` : undefined);
 
   async function fromLink(text: string) {
     setMsg('Đang đọc link…');
@@ -250,6 +253,7 @@ function PlacePicker({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={name || 'Tên địa điểm'}
+            autoComplete="off"
             enterKeyHint="search"
             onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), search())}
           />
@@ -275,18 +279,12 @@ function PlacePicker({
           </button>
         </div>
       )}
-      {msg && <p className="notice">{msg}</p>}
+      {notice && <p className="notice">{notice}</p>}
       {mode === 'search' && !!results?.length && (
         <ul className="results">
           {results.map((r, i) => (
-            <li key={i}>
-              <button
-                type="button"
-                onClick={() => {
-                  setPlace({ lat: r.lat, lng: r.lng, address: r.address });
-                  if (!name.trim()) setName(r.name);
-                }}
-              >
+            <li key={r.placeId ?? i}>
+              <button type="button" disabled={busy} onClick={() => choose(r)}>
                 <strong>{r.name}</strong>
                 <span className="muted">{r.address}</span>
               </button>

@@ -5,7 +5,8 @@ import { addStop, dayCount, dayLabel, formatMinutes, saveExpense, setDayNote, us
 import { shortVND } from '../lib/money';
 import { STOP_KINDS, kindInfo } from '../lib/stopKinds';
 import { AiError, hasAiKey } from '../lib/ai';
-import { searchPlaces, type SearchResult } from '../lib/geocode';
+import type { SearchResult } from '../lib/geocode';
+import { usePlaceSearch } from '../lib/usePlaceSearch';
 import { INTERESTS, PACES, locate, planItinerary, type AiDay, type Located, type Pace } from '../lib/aiTravel';
 import { useTripWeather } from '../lib/weather';
 import { NotFound } from './TripForm';
@@ -339,26 +340,22 @@ function aiTotal(rows: Row[], people = 1) {
 /** Tự tìm vị trí cho điểm AI gợi ý mà app không tìm thấy */
 function LocationPicker({ initial, near, onPick }: { initial: string; near?: { lat: number; lng: number }; onPick: (p: SearchResult) => void }) {
   const [open, setOpen] = useState(false);
-  const [q, setQ] = useState(initial.split(/\s+(?:hoặc|hay)\s+/i)[0]);
-  const [busy, setBusy] = useState(false);
-  const [results, setResults] = useState<SearchResult[]>();
+  const ps = usePlaceSearch(near);
+  const { query: q, setQuery: setQ, results, loading: busy } = ps;
 
-  async function search() {
-    if (!q.trim()) return;
-    setBusy(true);
-    try {
-      setResults(await searchPlaces(q.trim(), undefined, near));
-    } catch {
-      setResults([]);
-    } finally {
-      setBusy(false);
-    }
+  function search(text = q) {
+    void ps.search(text);
   }
 
   if (!open)
     return (
       <div className="loc-fix">
-        <button type="button" className="btn tiny" onClick={() => { setOpen(true); void search(); }}>
+        <button type="button" className="btn tiny" onClick={() => {
+            const first = initial.split(/\s+(?:hoặc|hay)\s+/i)[0];
+            setOpen(true);
+            setQ(first);
+            search(first);
+          }}>
           🔍 Chọn vị trí
         </button>
       </div>
@@ -366,17 +363,25 @@ function LocationPicker({ initial, near, onPick }: { initial: string; near?: { l
   return (
     <>
       <div className="loc-fix">
-        <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && search()} placeholder="Tên địa điểm" />
-        <button type="button" className="btn tiny" onClick={search} disabled={busy}>
+        <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && search()} autoComplete="off" placeholder="Tên địa điểm" />
+        <button type="button" className="btn tiny" onClick={() => search()} disabled={busy}>
           {busy ? 'Đang tìm…' : 'Tìm'}
         </button>
       </div>
+      {ps.error && <p className="error small">{ps.error}</p>}
       {results && (
         <ul className="loc-results">
           {results.length ? (
             results.slice(0, 5).map((p, i) => (
               <li key={i}>
-                <button type="button" onClick={() => onPick(p)}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    const r = await ps.pick(p);
+                    if (r) onPick({ ...r, name: p.name });
+                  }}
+                >
                   <b>{p.name}</b>
                   {p.address && <span className="small block muted">{p.address}</span>}
                 </button>
