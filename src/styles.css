@@ -881,3 +881,12 @@ button.trip-progress { cursor: pointer; }
 }
 .geo-help { display: grid; gap: 6px; margin-bottom: 8px; }
 .geo-help ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 0.88rem; }
+.arrange-day { display: grid; gap: 6px; }
+.arrange-day h2 { font-size: 1rem; margin: 6px 0 0; }
+.arrange-acts { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+.arrange-btn { display: block; width: 100%; text-align: center; margin-top: 8px; }
+.day-stays { display: grid; gap: 4px; margin: 4px 0 8px; }
+.stay-row { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.92rem; }
+.stay-edit { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--border, #e2e8f0); border-radius: var(--radius); background: #f8fafc; }
+.stay-edit p { margin: 0; }
+.leg.home-leg { color: #475569; }

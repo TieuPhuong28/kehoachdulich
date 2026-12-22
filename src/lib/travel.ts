@@ -42,7 +42,7 @@ export function estimateLegs(points: Point[]): Leg[] {
   return legs;
 }
 
-function haversineKm(a: Point, b: Point) {
+export function haversineKm(a: Point, b: Point) {
   const R = 6371;
   const rad = Math.PI / 180;
   const dLat = (b.lat - a.lat) * rad;

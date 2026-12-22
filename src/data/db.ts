@@ -23,6 +23,8 @@ export interface Trip {
   cover?: string;
   /** 📍 Điểm đến chính trên bản đồ */
   place?: TripPlace;
+  /** 🛏️ Nơi ở từng đêm (đêm 0 = tối ngày đầu). Đêm không có thì dùng `place`. Xem lib/stays.ts */
+  stays?: Record<number, TripPlace>;
   /** Lưu ý trong ngày, theo số thứ tự ngày (0 = ngày đầu) */
   dayNotes?: Record<number, string>;
   /** Số người đi (để tính tiền mỗi người). Không có = chưa nhập */

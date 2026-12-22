@@ -95,6 +95,14 @@ Bấm **Xong** để đóng. Lưu ý hiện ngay dưới tên điểm; món **N�
 
 ![Bảng ⋯ Sửa của một điểm](public/huong-dan/06-sua-diem.jpg)
 
+### 🛏️ Nơi ở từng đêm
+Chuyến ở nhiều chỗ (ví dụ vòng Hà Giang mỗi đêm một nơi): ở đầu mỗi ngày có dòng **🛏️ Tối ngủ ở …**.
+- Mặc định là **📍 Điểm đến chính**, nên chuyến ở một chỗ không phải làm gì.
+- Bấm **Đổi** → gõ tên hoặc dán link Google Maps của homestay → chọn → **Lưu cho tối ngày N**. Mấy đêm liền ở cùng chỗ thì bấm **Cả … đêm** để lưu một lần. **Dùng điểm đến chính** để bỏ nơi ở riêng của đêm đó.
+- Ngày hôm sau tự hiện **🏠 Sáng đi từ …**. Bản đồ có 🏠 nơi ở của ngày đó; danh sách điểm có thêm đoạn đi từ nơi ở tới điểm đầu và từ điểm cuối về nơi ở, và tổng thời gian đi đường tính cả hai đoạn này.
+- Tìm địa điểm khi thêm điểm ưu tiên quanh nơi ở của ngày đó. ✨ AI lên lịch và ✨ AI xếp ngày biết mỗi ngày đi từ đâu, về đâu.
+- Ngày cuối không có đêm (thường là về nhà).
+
 ### Các nút khác trong tab
 - **+ Lưu ý trong ngày**: một dòng nhắc cho cả ngày (ví dụ "Mang áo mưa").
 - **Cả chuyến**: xem gọn mọi ngày trên một màn hình.
@@ -137,6 +145,11 @@ Danh sách "phải làm cho bằng được" của chuyến đi, chia 2 loại: 
    - Có thể ghi **Yêu cầu thêm**, ví dụ "chỗ ít người, hợp trẻ nhỏ, quán ăn bình dân".
    - **✨ Gợi ý cho mình** → chờ 10–30 giây → mỗi gợi ý có một câu vì sao nên đi, nên ăn. Bấm **+ Thêm** ở mục thích. Muốn xem gợi ý khác thì bấm **↻ Gợi ý khác**.
    - Mục nào AI không tìm được vị trí sẽ có nút **+ Vị trí** trong danh sách Muốn làm. Thêm vị trí (tìm tên hoặc dán link Google Maps) thì mới **+ Xếp** được vào lịch trình.
+4. **✨ AI xếp ngày theo các điểm gần nhau** (hiện khi còn mục có vị trí mà chưa vào lịch trình; cần API key như trên).
+   - App đo khoảng cách từ mỗi mục tới các điểm của từng ngày, rồi nhờ AI xếp: mục gần điểm của ngày nào thì vào ngày đó, các mục gần nhau gom chung một ngày, ngày còn trống thì nhận một cụm.
+   - Kết quả chia theo ngày, mỗi mục có lý do (gần đâu, nên đi buổi nào) và khoảng cách. Mục quá xa nằm ở **Để sau**.
+   - Không vừa ý thì đổi ngày ở ô chọn của mục đó. Bấm **+ Thêm**, **+ Thêm cả ngày** hoặc **+ Thêm tất cả** để đưa vào lịch trình: mỗi mục thành một điểm chưa có giờ, đứng ngay sau điểm gần nó nhất trong ngày.
+   - Món ăn chưa có vị trí (chưa gắn quán) thì không xếp được; app ghi tên ở dòng **Chưa có vị trí**.
 
 Thanh trên cùng đếm **🏆 thành tựu**, ví dụ *0 / 6 thành tựu · Còn 3 điểm đến, 3 món ăn*.
 Mục đã xếp vào lịch có nhãn **Ngày 1**, **Ngày 2**… để biết hôm nào làm.

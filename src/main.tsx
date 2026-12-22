@@ -12,6 +12,7 @@ import TripSummary from './pages/TripSummary';
 import ExpenseForm from './pages/ExpenseForm';
 import Settings from './pages/Settings';
 import AiPlan from './pages/AiPlan';
+import AiArrange from './pages/AiArrange';
 import AiIdeas from './pages/AiIdeas';
 import Guide from './pages/Guide';
 import AuthGate from './components/AuthGate';
@@ -37,6 +38,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/trip/:id/expense/:expenseId" element={<ExpenseForm />} />
             <Route path="/trip/:id/ai-plan" element={<AiPlan />} />
             <Route path="/trip/:id/ai-ideas" element={<AiIdeas />} />
+            <Route path="/trip/:id/ai-arrange" element={<AiArrange />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/guide" element={<Guide />} />
           </Routes>
