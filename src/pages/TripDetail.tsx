@@ -36,6 +36,7 @@ import { alertText, prepAlerts } from '../lib/prep';
 import { directionsUrl, viewUrl } from '../lib/gmaps';
 import { perPersonText, shortVND } from '../lib/money';
 import { formatKm, useLegs, type Leg } from '../lib/travel';
+import { useScrollLock } from '../lib/useScrollLock';
 import { STOP_KINDS, kindOfStop, stopIcon } from '../lib/stopKinds';
 import { iconOf, range, summaryOf, useTripWeather, warningsOf, type DayWeather, type TripWeather } from '../lib/weather';
 import { NotFound } from './TripForm';
@@ -890,10 +891,12 @@ function StopEditSheet({
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
+  useScrollLock();
 
+  // Bảng có ô nhập nên không đóng khi chạm nhầm ra nền tối: đóng bằng nút "Xong" hoặc phím Esc
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="bottom-sheet stop-sheet" role="dialog" aria-label={`Sửa ${stop.name}`} onClick={(e) => e.stopPropagation()}>
+    <div className="sheet-backdrop">
+      <div className="bottom-sheet stop-sheet" role="dialog" aria-label={`Sửa ${stop.name}`}>
         <div className="grabber" />
         <div className="sheet-title">
           <b>{stop.name}</b>

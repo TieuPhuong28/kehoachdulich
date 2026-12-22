@@ -2,10 +2,12 @@ import { useState } from 'react';
 import type { Trip } from '../data/db';
 import { exportData } from '../lib/backup';
 import { shareTripPage } from '../lib/shareHtml';
+import { useScrollLock } from '../lib/useScrollLock';
 
 /** Bảng "Gửi chuyến đi": nói rõ gửi gì trước khi mở bảng Chia sẻ / tải file. */
 export default function ShareSheet({ trip, onClose }: { trip: Trip; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
+  useScrollLock();
   // Giống điều kiện trong exportData: có gửi được file qua bảng Chia sẻ không
   const [canShare] = useState(() => {
     try {

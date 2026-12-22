@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { KIND_INFO } from '../components/WishList';
 import type { WishKind } from '../data/db';
@@ -36,6 +36,10 @@ export default function WishForm() {
   const [loaded, setLoaded] = useState(!editing);
   const [error, setError] = useState<string>();
   const [flash, setFlash] = useState<string>();
+  // Khoá nút Lưu trong lúc đang lưu, tránh bấm hai lần ra hai mục giống nhau
+  const [saving, setSaving] = useState(false);
+  // State chưa kịp đổi nếu hai lần bấm đến cùng lúc, nên giữ thêm một cờ đổi ngay
+  const savingRef = useRef(false);
 
   useEffect(() => {
     if (!editing || loaded || !wish) return;
@@ -74,9 +78,17 @@ export default function WishForm() {
       address: kind === 'food' ? undefined : place?.address,
       gmapsUrl: kind === 'food' ? undefined : place?.gmapsUrl,
     };
-    if (editing) await updateWish(wishId, input);
-    else await addWish(trip.id, input);
-    back();
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      if (editing) await updateWish(wishId, input);
+      else await addWish(trip.id, input);
+      back();
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   }
 
   async function quickAdd(food: string) {
@@ -102,7 +114,7 @@ export default function WishForm() {
             Huỷ
           </button>
           <h1>{editing ? 'Sửa điều muốn làm' : 'Thêm điều muốn làm'}</h1>
-          <button type="submit" className="btn ghost strong">
+          <button type="submit" className="btn ghost strong" disabled={saving}>
             Lưu
           </button>
         </header>
@@ -168,8 +180,8 @@ export default function WishForm() {
         )}
 
         {error && <p className="error">{error}</p>}
-        <button className="btn primary" type="submit">
-          Lưu
+        <button className="btn primary" type="submit" disabled={saving}>
+          {saving ? 'Đang lưu…' : 'Lưu'}
         </button>
         {editing && (
           <button className="btn danger" type="button" onClick={onDelete}>
