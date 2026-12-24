@@ -3,6 +3,8 @@ import type { Stop, StopKind, Trip, Wish, WishKind } from '../data/db';
 import { STOP_KINDS } from './stopKinds';
 import { dayCount, dayLabel } from '../data/repo';
 import { AiError, generateJSON, type Schema } from './ai';
+import { arrangePrompt, readPicks, type ArrangePick, type RawPick } from './arrange';
+import { dayBases, hasOwnStays } from './stays';
 import { searchPlaces } from './geocode';
 import { textOf, type DayWeather } from './weather';
 
@@ -31,19 +33,24 @@ function describeTrip({ trip, stops, wishes, weather }: TripContext): string {
   const lines = [
     `Chuyến đi: ${trip.name}`,
     `Nơi đến: ${trip.destination || '(chưa ghi)'}`,
-    trip.place && `Điểm đến chính / nơi ở: ${trip.place.name}${trip.place.address ? ` (${trip.place.address})` : ''}, toạ độ ${trip.place.lat.toFixed(4)}, ${trip.place.lng.toFixed(4)}`,
+    trip.place && `Điểm đến chính${hasOwnStays(trip) ? '' : ' / nơi ở'}: ${trip.place.name}${trip.place.address ? ` (${trip.place.address})` : ''}, toạ độ ${trip.place.lat.toFixed(4)}, ${trip.place.lng.toFixed(4)}`,
     `Thời gian: ${days} ngày, từ ${trip.startDate} đến ${trip.endDate}`,
     `Số người đi: ${trip.people ?? 1}`,
     trip.budget && `Ngân sách cả chuyến: khoảng ${Math.round(trip.budget / 1000)} nghìn đồng`,
   ];
+  // Chuyến đổi nơi ở giữa chừng: ghi rõ từng ngày sáng đi từ đâu, tối ngủ ở đâu
+  const moving = hasOwnStays(trip);
   for (let d = 0; d < days; d++) {
     const list = stops.filter((s) => s.day === d);
     const w = weather?.[d];
+    const { start, end } = moving ? dayBases(trip, d, days) : {};
+    const home = [start && `sáng đi từ ${start.name}`, end && `tối ngủ ở ${end.name} (${end.lat.toFixed(4)}, ${end.lng.toFixed(4)})`].filter(Boolean).join(', ');
     lines.push(
-      `Ngày ${d + 1} (${dayLabel(trip.startDate, d)})${w ? ` - thời tiết: ${textOf(w)}, ${Math.round(w.tMin)}–${Math.round(w.tMax)}°C, ${w.rainPct !== undefined ? `khả năng mưa ${w.rainPct}%` : ''}` : ''}: ` +
+      `Ngày ${d + 1} (${dayLabel(trip.startDate, d)})${w ? ` - thời tiết: ${textOf(w)}, ${Math.round(w.tMin)}–${Math.round(w.tMax)}°C, ${w.rainPct !== undefined ? `khả năng mưa ${w.rainPct}%` : ''}` : ''}${home ? ` - ${home}` : ''}: ` +
         (list.length ? list.map((s) => `${s.time ? s.time + ' ' : ''}${s.name}`).join(' → ') : 'chưa có điểm'),
     );
   }
+  if (moving) lines.push('Gia đình đổi nơi ở giữa chuyến: mỗi ngày đi từ nơi ở đêm trước, cuối ngày về nơi ở đêm đó. Xếp điểm theo hướng đi đó.');
   const kindOf = (w: Wish) => (w.kind === 'food' ? 'món ăn' : w.photo ? 'chỗ chụp ảnh' : 'điểm đến');
   if (wishes.length) lines.push(`Danh sách muốn làm: ${wishes.map((w) => `${w.name} (${kindOf(w)}${w.done ? ', đã làm' : ''})`).join('; ')}`);
   if (trip.notes.trim()) lines.push(`Ghi chú của gia đình: ${trip.notes.trim().slice(0, 600)}`);
@@ -235,6 +242,47 @@ Gợi ý khoảng 10 ${opts.kinds.map((k) => names[k]).join(', ')} nên thử tr
 ${opts.request.trim() ? `Yêu cầu thêm: ${opts.request.trim()}` : ''}`;
   const res = await generateJSON<{ ideas: AiIdea[] }>(SYSTEM, prompt, ideasSchema);
   return (res.ideas ?? []).filter((i) => i.name?.trim() && opts.kinds.includes(i.kind));
+}
+
+// ---------- Xếp Muốn làm vào ngày ----------
+
+const arrangeSchema: Schema = {
+  type: 'OBJECT',
+  properties: {
+    items: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          id: { type: 'STRING', description: 'Mã mục, ví dụ W1' },
+          day: { type: 'INTEGER', description: 'Ngày xếp vào, đếm từ 1. 0 = để sau (quá xa)' },
+          why: { type: 'STRING', description: 'Lý do, 1 câu ngắn' },
+        },
+        required: ['id', 'day', 'why'],
+      },
+    },
+  },
+  required: ['items'],
+};
+
+/** Nhờ AI xếp các mục Muốn làm (đã có vị trí) vào các ngày, theo các điểm gần nhau */
+export async function arrangeWishes(ctx: TripContext, todo: Wish[], request = ''): Promise<ArrangePick[]> {
+  const days = dayCount(ctx.trip.startDate, ctx.trip.endDate);
+  // Tóm tắt chuyến đi, bỏ phần lịch trình và danh sách muốn làm (đã ghi chi tiết bên dưới)
+  const tripText = describeTrip({ ...ctx, stops: [], wishes: [] })
+    .split('\n')
+    .filter((l) => !/^Ngày \d+ /.test(l))
+    .join('\n');
+  const prompt = arrangePrompt({
+    tripText,
+    dayLabels: Array.from({ length: days }, (_, d) => dayLabel(ctx.trip.startDate, d)),
+    stops: ctx.stops,
+    todo,
+    lodging: Array.from({ length: days }, (_, d) => dayBases(ctx.trip, d, days)),
+    request,
+  });
+  const res = await generateJSON<{ items: RawPick[] }>(SYSTEM, prompt, arrangeSchema);
+  return readPicks(res.items ?? [], todo, ctx.stops, days);
 }
 
 // ---------- Tìm vị trí thật trên bản đồ ----------

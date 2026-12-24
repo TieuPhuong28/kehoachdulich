@@ -183,6 +183,11 @@ export default function WishList({ trip, wishes, stops }: { trip: Trip; wishes: 
           ✨ Gợi ý
         </Link>
       </div>
+      {wishes.some((w) => !w.done && w.lat !== undefined && !stopOf(w)) && (
+        <Link to={`/trip/${trip.id}/ai-arrange`} className="btn ai arrange-btn">
+          ✨ AI xếp ngày theo các điểm gần nhau
+        </Link>
+      )}
 
       {achieving && (
         <AchievementSheet

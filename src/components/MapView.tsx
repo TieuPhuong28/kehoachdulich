@@ -29,8 +29,8 @@ interface Props {
   /** Khi có, chạm lên bản đồ sẽ gọi hàm này (chế độ chọn điểm). */
   onPick?: (lat: number, lng: number) => void;
   picked?: { lat: number; lng: number };
-  /** 🏠 Điểm đến chính */
-  base?: { lat: number; lng: number; name: string };
+  /** 🏠 Nơi ở (điểm đến chính, hoặc nơi ở đêm trước / đêm nay của ngày đang xem) */
+  bases?: { lat: number; lng: number; name: string }[];
   /** Có thì hiện nút ✕ Ẩn bản đồ */
   onHide?: () => void;
 }
@@ -48,7 +48,7 @@ function useNarrow() {
   );
 }
 
-export default function MapView({ stops, selectedId, onSelect, onPick, picked, base, onHide }: Props) {
+export default function MapView({ stops, selectedId, onSelect, onPick, picked, bases = [], onHide }: Props) {
   const narrow = useNarrow();
   const [expanded, setExpanded] = useState(false);
   const picking = !!onPick;
@@ -82,15 +82,15 @@ export default function MapView({ stops, selectedId, onSelect, onPick, picked, b
           </Tooltip>
         </Marker>
       ))}
-      {base && (
-        <Marker position={[base.lat, base.lng]} icon={baseIcon} zIndexOffset={-100}>
+      {bases.map((b) => (
+        <Marker key={`${b.lat},${b.lng}`} position={[b.lat, b.lng]} icon={baseIcon} zIndexOffset={-100}>
           <Tooltip direction="top" offset={[0, -14]}>
-            {base.name}
+            {b.name}
           </Tooltip>
         </Marker>
-      )}
+      ))}
       {picked && <Marker position={[picked.lat, picked.lng]} icon={pickIcon} />}
-      <FitBounds stops={stops} base={base} />
+      <FitBounds stops={stops} bases={bases} />
       <FlyTo stops={stops} selectedId={selectedId} picked={picked} />
       {onPick && <ClickHandler onPick={onPick} />}
       <Interaction active={active} />
@@ -107,17 +107,15 @@ export default function MapView({ stops, selectedId, onSelect, onPick, picked, b
 }
 
 /** Thu phóng vừa các điểm khi danh sách điểm (ngày) thay đổi. */
-function FitBounds({ stops, base }: { stops: Stop[]; base?: { lat: number; lng: number } }) {
+function FitBounds({ stops, bases }: { stops: Stop[]; bases: { lat: number; lng: number }[] }) {
   const map = useMap();
-  const key = stops.map((s) => s.id).join() + (base ? `|${base.lat},${base.lng}` : '');
+  const key = stops.map((s) => s.id).join() + '|' + bases.map((b) => `${b.lat},${b.lng}`).join();
   useEffect(() => {
-    if (stops.length === 0) {
-      // Ngày chưa có điểm: xem quanh điểm đến chính
-      if (base) map.setView([base.lat, base.lng], 13);
-      return;
-    }
-    if (stops.length === 1) map.setView([stops[0].lat, stops[0].lng], 15);
-    else map.fitBounds(L.latLngBounds(stops.map((s) => [s.lat, s.lng])), { padding: [32, 32], maxZoom: 16 });
+    // Vừa cả các điểm và nơi ở (đi từ nơi ở, về nơi ở). Ngày chưa có điểm: xem quanh nơi ở
+    const points = [...stops, ...bases].map((p) => [p.lat, p.lng] as [number, number]);
+    if (points.length === 0) return;
+    if (points.length === 1) map.setView(points[0], stops.length ? 15 : 13);
+    else map.fitBounds(L.latLngBounds(points), { padding: [32, 32], maxZoom: 16 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, map]);
   return null;

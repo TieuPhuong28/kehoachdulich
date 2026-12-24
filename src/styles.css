@@ -895,6 +895,15 @@ button.trip-progress { cursor: pointer; }
 }
 .geo-help { display: grid; gap: 6px; margin-bottom: 8px; }
 .geo-help ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 0.88rem; }
+.arrange-day { display: grid; gap: 6px; }
+.arrange-day h2 { font-size: 1rem; margin: 6px 0 0; }
+.arrange-acts { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+.arrange-btn { display: block; width: 100%; text-align: center; margin-top: 8px; }
+.day-stays { display: grid; gap: 4px; margin: 4px 0 8px; }
+.stay-row { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.92rem; }
+.stay-edit { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--tertiary); border-radius: var(--radius); background: var(--surface); }
+.stay-edit p { margin: 0; }
+.leg.home-leg { color: var(--muted); }
 
 /* ---------- Cảm giác bấm như app (soát theo mobile-design-system, 21/12/2026) ---------- */
 /* Bỏ khối xám mặc định của Safari khi chạm, thay bằng hiệu ứng nhấn riêng bên dưới */

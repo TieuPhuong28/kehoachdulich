@@ -11,11 +11,18 @@ import { resolveGoogleMapsLink, viewUrl } from '../lib/gmaps';
 export default function PlaceField({
   value,
   onChange,
+  label = '📍 Điểm đến chính (nơi ở hoặc trung tâm nơi đến, không bắt buộc)',
+  near,
+  autoFocus,
 }: {
   value?: TripPlace;
   onChange: (place: TripPlace | undefined, region?: string) => void;
+  label?: string;
+  /** Ưu tiên kết quả quanh chỗ này */
+  near?: { lat: number; lng: number };
+  autoFocus?: boolean;
 }) {
-  const ps = usePlaceSearch();
+  const ps = usePlaceSearch(near);
   const text = ps.query;
   const setText = ps.setQuery;
   const [linkBusy, setBusy] = useState(false);
@@ -88,9 +95,10 @@ export default function PlaceField({
 
   return (
     <div className="field-group">
-      <span className="label">📍 Điểm đến chính (nơi ở hoặc trung tâm nơi đến, không bắt buộc)</span>
+      <span className="label">{label}</span>
       <div className="inline">
         <input
+          autoFocus={autoFocus}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onPaste={(e) => {

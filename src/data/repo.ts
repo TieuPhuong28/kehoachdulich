@@ -5,7 +5,7 @@
 import { FirebaseError } from 'firebase/app';
 import { deleteField, doc, writeBatch, type DocumentReference } from 'firebase/firestore';
 import { auth, firestore } from '../lib/firebase';
-import type { Booking, BookingStatus, Expense, ExpenseCategory, PackingItem, Stop, Trip, Wish } from './db';
+import type { Booking, BookingStatus, Expense, ExpenseCategory, PackingItem, Stop, Trip, TripPlace, Wish } from './db';
 import { findRow, getState, rowsOf, useStore, type State, type Sub, type SubRow } from './store';
 import { timeOrder } from '../lib/timeOrder';
 
@@ -211,6 +211,25 @@ function addStopTo(c: Changes, tripId: string, day: number, input: StopInput) {
   return id;
 }
 
+/**
+ * Thêm điểm đứng ngay sau một điểm có sẵn (chưa có giờ thì đi theo điểm đó khi xếp theo giờ).
+ * list: các điểm của ngày theo thứ tự đang hiện; được cập nhật luôn để thêm tiếp nhiều điểm trong cùng lô.
+ */
+function insertStopAfter(c: Changes, tripId: string, day: number, input: StopInput, afterId: string | undefined, list: Stop[]) {
+  const at = afterId ? list.findIndex((s) => s.id === afterId) + 1 : 0;
+  const pos = at > 0 ? at : list.length;
+  const stop: Stop = { ...input, id: newId(), tripId, day, order: pos };
+  const next = [...list.slice(0, pos), stop, ...list.slice(pos)].map((s, order) => {
+    if (s === stop || s.order === order) return s;
+    c.updateRow('stops', s, { order });
+    return { ...s, order };
+  });
+  c.setRow('stops', stop);
+  c.touch(tripId);
+  list.splice(0, list.length, ...next);
+  return stop;
+}
+
 export async function addStop(tripId: string, day: number, input: StopInput) {
   const c = new Changes();
   const id = addStopTo(c, tripId, day, input);
@@ -280,6 +299,16 @@ export async function moveStopToDay(id: string, day: number) {
 }
 
 /** Lưu ý trong ngày */
+/** Đặt nơi ở cho các đêm; place = null thì các đêm đó dùng lại điểm đến chính */
+export async function setStays(tripId: string, nights: number[], place: TripPlace | null) {
+  if (!nights.length) return;
+  const c = new Changes();
+  const data: Record<string, unknown> = { updatedAt: Date.now() };
+  for (const n of nights) data[`stays.${n}`] = place ?? undefined;
+  c.update(tripRef(tripId), data);
+  c.commit();
+}
+
 export async function setDayNote(tripId: string, day: number, text: string) {
   if (!getState().trips?.has(tripId)) return;
   const c = new Changes();
@@ -416,6 +445,36 @@ export async function uncompleteWish(id: string) {
   if (!wish) return;
   const c = new Changes();
   c.updateRow('wishes', wish, { done: false, doneAt: undefined, doneNote: undefined, doneStopId: undefined });
+  c.commit();
+}
+
+/** Điểm trong lịch trình tạo từ một mục Muốn làm */
+const stopFromWish = (wish: Wish & { lat: number; lng: number }): StopInput => ({
+  name: wish.name,
+  lat: wish.lat,
+  lng: wish.lng,
+  address: wish.address,
+  gmapsUrl: wish.gmapsUrl,
+  wishId: wish.id,
+  kind: wish.photo ? 'photo' : wish.kind === 'food' ? 'food' : undefined,
+});
+
+/**
+ * Đưa nhiều mục Muốn làm vào lịch trình một lần (gợi ý "Xếp ngày" của AI).
+ * Mỗi mục thành một điểm chưa có giờ, đứng ngay sau điểm gần nó (after), không có thì cuối ngày.
+ */
+export async function scheduleWishes(plan: { id: string; day: number; after?: string }[]) {
+  const c = new Changes();
+  const lists = new Map<number, Stop[]>();
+  for (const p of plan) {
+    const wish = findRow('wishes', p.id);
+    if (!wish || wish.lat === undefined || wish.lng === undefined) continue;
+    if (rows(wish.tripId, 'stops').some((s) => s.wishId === wish.id)) continue;
+    if (!lists.has(p.day)) lists.set(p.day, dayStops(wish.tripId, p.day));
+    insertStopAfter(c, wish.tripId, p.day, stopFromWish(wish as Wish & { lat: number; lng: number }), p.after, lists.get(p.day)!);
+    // Đã thành điểm của ngày: bỏ gắn "Muốn làm trong ngày" cũ
+    if (wish.day !== undefined || wish.stopId) c.updateRow('wishes', wish, { day: undefined, stopId: undefined });
+  }
   c.commit();
 }
 

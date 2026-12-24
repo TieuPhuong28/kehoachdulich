@@ -19,6 +19,7 @@ import {
   moveStop,
   moveStopToDay,
   setDayNote,
+  setStays,
   setVisited,
   todayISO,
   updateStop,
@@ -29,7 +30,7 @@ import {
   usePacking,
   useWishes,
 } from '../data/repo';
-import { isPending, type Booking, type Expense, type Stop, type Trip, type Wish } from '../data/db';
+import { isPending, type Booking, type Expense, type Stop, type Trip, type TripPlace, type Wish } from '../data/db';
 
 import { alertText, prepAlerts } from '../lib/prep';
 import { directionsUrl, viewUrl } from '../lib/gmaps';
@@ -41,6 +42,8 @@ import { iconOf, range, summaryOf, useTripWeather, warningsOf, type DayWeather, 
 import { NotFound } from './TripForm';
 import { DayTodos, StopTodos, WishAttachSheet } from '../components/WishTodos';
 import { setMapHidden, useMapHidden } from '../lib/mapPref';
+import { allStays, basesOfDay, dayBases, nearOfDay, nightCount, ownStay, stayOf } from '../lib/stays';
+import PlaceField from '../components/PlaceField';
 
 const TABS = [
   { id: 'plan', label: '📅 Lịch trình' },
@@ -67,9 +70,12 @@ export default function TripDetail() {
 
   // Thời tiết từng ngày, theo vị trí trung bình các điểm của ngày đó
   const days = trip ? dayCount(trip.startDate, trip.endDate) : 0;
-  const dayPoints = Array.from({ length: days }, (_, i) =>
-    (stops ?? []).filter((s) => s.day === i).map((s) => ({ lat: s.lat, lng: s.lng })),
-  );
+  const dayPoints = Array.from({ length: days }, (_, i) => {
+    const list = (stops ?? []).filter((s) => s.day === i).map((s) => ({ lat: s.lat, lng: s.lng }));
+    // Ngày chưa có điểm: thời tiết ở nơi ở của ngày đó
+    const home = trip ? (stayOf(trip, i, days) ?? stayOf(trip, i - 1, days)) : undefined;
+    return list.length || !home ? list : [{ lat: home.lat, lng: home.lng }];
+  });
   const weather = useTripWeather(trip && stops ? trip.startDate : undefined, dayPoints, trip?.destination, trip?.place);
   const weatherSummary = summaryOf(weather.days);
 
@@ -273,7 +279,14 @@ function PlanTab({
   const all = day < 0 && days > 1;
   const today = all ? 0 : Math.min(Math.max(day, 0), days - 1);
   const dayStops = all ? [] : stops.filter((s) => s.day === today);
-  const legs = useLegs(dayStops);
+  // Đường đi trong ngày: tính cả đoạn từ nơi ở đi và về nơi ở
+  const { start: home0, end: home1 } = all ? {} : dayBases(trip, today, days);
+  const fromHome = dayStops.length ? home0 : undefined;
+  const toHome = dayStops.length ? home1 : undefined;
+  const allLegs = useLegs([...(fromHome ? [fromHome] : []), ...dayStops, ...(toHome ? [toHome] : [])]);
+  const off = fromHome ? 1 : 0;
+  const legs = allLegs?.slice(off, off + Math.max(0, dayStops.length - 1));
+  const homeLegs = { from: fromHome && allLegs?.[0], to: toHome && allLegs?.[allLegs.length - 1] };
   const wishFoods = wishes.filter((w) => w.kind === 'food').map((w) => w.name);
   const started = todayISO() >= trip.startDate;
   const dayEvents = bookingEvents(bookings, dateOfDay(trip.startDate, today));
@@ -335,7 +348,7 @@ function PlanTab({
           onSelect={setSelectedId}
           onPick={adding === 'map' ? (lat, lng) => setPicked({ lat, lng }) : undefined}
           picked={picked}
-          base={trip.place}
+          bases={all ? allStays(trip, days) : basesOfDay(trip, today, days).length ? basesOfDay(trip, today, days) : trip.place ? [trip.place] : []}
           onHide={() => setMapHidden(true)}
         />
       )}
@@ -363,7 +376,7 @@ function PlanTab({
           picked={picked}
           onPreview={setPicked}
           onClose={closeAdd}
-          near={trip.place ?? (stops[0] ? { lat: stops[0].lat, lng: stops[0].lng } : undefined)}
+          near={nearOfDay(trip, today, days) ?? (stops[0] ? { lat: stops[0].lat, lng: stops[0].lng } : undefined)}
           isToday={dateOfDay(trip.startDate, today) === todayISO()}
         />
       ) : (
@@ -373,6 +386,7 @@ function PlanTab({
             day={today}
             stops={dayStops}
             legs={legs}
+            homeLegs={[homeLegs.from, homeLegs.to].filter((l): l is Leg => !!l)}
             eventTimes={dayEvents.map((ev) => ev.time)}
             expenses={expenses.filter((e) => e.day === today)}
             started={started}
@@ -381,6 +395,7 @@ function PlanTab({
             noPlace={weather.noPlace}
           />
           <DayNote key={`${trip.id}-${today}`} tripId={trip.id} day={today} text={trip.dayNotes?.[today]} />
+          <DayStays key={`stay-${trip.id}-${today}`} trip={trip} day={today} days={days} />
           <DayTodos trip={trip} day={today} wishes={wishes} stops={stops} />
           {dayEvents.length > 0 && (
             <ul className="day-events">
@@ -402,6 +417,7 @@ function PlanTab({
             <p className="empty muted">Ngày {today + 1} chưa có điểm nào.</p>
           ) : (
             <ol className="stops">
+              {fromHome && <HomeLeg icon="🏠" text={`Từ ${fromHome.name}`} leg={homeLegs.from} />}
               {dayStops.map((s, i) => (
                 <Fragment key={s.id}>
                   {i > 0 && <LegRow leg={legs?.[i - 1]} from={dayStops[i - 1]} to={s} />}
@@ -421,6 +437,7 @@ function PlanTab({
                   />
                 </Fragment>
               ))}
+              {toHome && <HomeLeg icon="🛏️" text={`Về ${toHome.name}`} leg={homeLegs.to} />}
             </ol>
           )}
           <div className="actions">
@@ -592,6 +609,109 @@ function timeIssue(from: Stop, to: Stop, leg?: Leg): string | undefined {
   const late = a + (from.stayMinutes ?? 0) + leg.minutes - b;
   if (late < LATE_TOLERANCE) return undefined;
   return `không kịp, trễ ~${formatMinutes(Math.round(late))}`;
+}
+
+/** Đoạn đường từ nơi ở tới điểm đầu, hoặc từ điểm cuối về nơi ở */
+function HomeLeg({ icon, text, leg }: { icon: string; text: string; leg?: Leg }) {
+  return (
+    <li className="leg home-leg" aria-label={text}>
+      <span>
+        {icon} {text}
+        {leg && leg.km >= 0.05 && ` · ${leg.estimated ? '⚠ ước tính ' : '🚗 '}${formatMinutes(leg.minutes)} · ${formatKm(leg.km)}`}
+      </span>
+    </li>
+  );
+}
+
+/** 🛏️ Nơi ở: sáng đi từ đâu, tối ngủ ở đâu. Đổi được nơi ở từng đêm. */
+function DayStays({ trip, day, days }: { trip: Trip; day: number; days: number }) {
+  const [editing, setEditing] = useState(false);
+  const [picked, setPicked] = useState<TripPlace>();
+  const nights = nightCount(days);
+  const { start, end } = dayBases(trip, day, days);
+  if (nights === 0) return null;
+  const hasNight = day < nights;
+  const same = start && end && start.lat === end.lat && start.lng === end.lng;
+  // Các đêm sau đang dùng chung chỗ mặc định: đổi một lần cho cả mấy đêm liền
+  const later: number[] = [];
+  for (let n = day + 1; n < nights && !ownStay(trip, n); n++) later.push(n);
+
+  function close() {
+    setEditing(false);
+    setPicked(undefined);
+  }
+  async function save(nightsToSet: number[], place: TripPlace | null) {
+    await setStays(trip.id, nightsToSet, place);
+    close();
+  }
+
+  return (
+    <div className="day-stays">
+      {start && !same && (
+        <p className="stay-row">
+          <span aria-hidden>🏠</span>
+          <span className="grow">
+            Sáng đi từ <b>{start.name}</b>
+          </span>
+        </p>
+      )}
+      {hasNight && !editing && (
+        <p className="stay-row">
+          <span aria-hidden>🛏️</span>
+          <span className="grow">
+            {end ? (
+              <>
+                Tối ngủ ở <b>{end.name}</b>
+                {!ownStay(trip, day) && <span className="muted small"> · điểm đến chính</span>}
+              </>
+            ) : (
+              <span className="muted">Tối ngủ ở đâu? Chọn để bản đồ và AI tính đường đúng hơn.</span>
+            )}
+          </span>
+          <button type="button" className="btn small" onClick={() => setEditing(true)}>
+            {end ? 'Đổi' : '+ Chọn'}
+          </button>
+        </p>
+      )}
+      {hasNight && editing && (
+        <div className="stay-edit">
+          {!picked ? (
+            <PlaceField
+              label={`🛏️ Tối ngày ${day + 1} ngủ ở (homestay, khách sạn…)`}
+              near={end ?? start ?? trip.place}
+              autoFocus
+              onChange={(p) => p && setPicked(p)}
+            />
+          ) : (
+            <p>
+              🛏️ <b>{picked.name}</b>
+              {picked.address && <span className="muted small block">{picked.address}</span>}
+            </p>
+          )}
+          <div className="row wrap">
+            {picked && (
+              <button type="button" className="btn small primary" onClick={() => save([day], picked)}>
+                Lưu cho tối ngày {day + 1}
+              </button>
+            )}
+            {picked && later.length > 0 && (
+              <button type="button" className="btn small" onClick={() => save([day, ...later], picked)}>
+                Cả {later.length + 1} đêm (tới tối ngày {later[later.length - 1] + 1})
+              </button>
+            )}
+            {!picked && ownStay(trip, day) && trip.place && (
+              <button type="button" className="btn small" onClick={() => save([day], null)}>
+                Dùng điểm đến chính
+              </button>
+            )}
+            <button type="button" className="btn small" onClick={close}>
+              Huỷ
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function LegRow({ leg, from, to }: { leg?: Leg; from: Stop; to: Stop }) {
@@ -1049,6 +1169,7 @@ function DayHeader({
   day,
   stops,
   legs,
+  homeLegs = [],
   eventTimes,
   expenses,
   started,
@@ -1060,6 +1181,8 @@ function DayHeader({
   day: number;
   stops: Stop[];
   legs?: Leg[];
+  /** Đoạn từ nơi ở đi và về nơi ở */
+  homeLegs?: Leg[];
   eventTimes: (string | undefined)[];
   expenses: Expense[];
   started: boolean;
@@ -1080,10 +1203,11 @@ function DayHeader({
   const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   const from = starts.length ? Math.min(...starts) : undefined;
   const to = ends.length ? Math.max(...ends) : undefined;
-  const drive = legs?.length ? legs.reduce((sum, l) => sum + l.minutes, 0) : 0;
+  const driveLegs = [...(legs ?? []), ...homeLegs];
+  const drive = driveLegs.reduce((sum, l) => sum + l.minutes, 0);
   const line = [
     from !== undefined && to !== undefined && to > from && `🕘 ${hhmm(from)} – ${hhmm(to)}`,
-    drive > 0 && `🚗 ${formatMinutes(drive)} đi đường${legs!.some((l) => l.estimated) ? ' (ước tính)' : ''}`,
+    drive > 0 && `🚗 ${formatMinutes(drive)} đi đường${driveLegs.some((l) => l.estimated) ? ' (ước tính)' : ''}`,
   ].filter(Boolean);
 
   const visited = stops.filter((s) => s.visitedAt).length;
